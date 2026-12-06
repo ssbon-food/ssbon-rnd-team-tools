@@ -23,7 +23,7 @@ button,input,select,textarea{font-family:inherit;}
 .ssbon-navg-menu{border:none;border-radius:14px;box-shadow:0 6px 24px rgba(0,27,55,.12);padding:8px;}
 .ssbon-navg-menu a{font-size:14px;border-radius:9px;padding:9px 11px;}
 .ssbon-nav-btn{border-radius:10px;}
-.ssbon-beta{color:var(--t-blue);background:var(--t-blue-100);}
+.ssbon-beta,.ssbon-nav .ssbon-beta{font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px;color:var(--t-blue);background:var(--t-blue-100);}
 
 .card{border-radius:16px;}
 .btn-primary,.btn-ghost,.btn-danger,.btn{border-radius:10px;}
