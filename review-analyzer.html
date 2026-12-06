@@ -259,7 +259,7 @@
       const key=await getApiKey();if(!key)throw new Error(noKeyMsg());
       const payload=JSON.stringify(Object.assign({model:this.model,max_tokens:maxTokens||this.maxTokens,system,messages:[{role:'user',content:userText}]},onProg?{stream:true}:{}));
       for(let attempt=0;;attempt++){
-        const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:payload});
+        let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:payload});}catch(ne){if(attempt<4){await new Promise(res=>setTimeout(res,Math.pow(2,attempt)*1500));continue;}throw new Error('네트워크 오류: '+(ne.message||ne));}
         if(r.ok){USG.calls++;if(!onProg){const j=await r.json();if(j.usage){usageIn(j.usage);USG.out+=j.usage.output_tokens||0;}return (j.content||[]).map(c=>c.text||'').join('');}return await readStream(r,onProg);}
         if((r.status===429||r.status===529||r.status>=500)&&attempt<4){const ra=parseInt(r.headers.get('retry-after')||'0',10);await new Promise(res=>setTimeout(res,ra>0?ra*1000:Math.pow(2,attempt)*1500));continue;}
         throw new Error('Claude API 오류 '+r.status+': '+(await r.text()));
@@ -610,13 +610,13 @@
       const hit=new Set(allItems.map(it=>it.row_no));
       const miss=uniqTargets.filter(r=>!hit.has(r.row_no));
       if(miss.length){
-        const ch2=[];for(let i=0;i<miss.length;i+=CHUNK)ch2.push(miss.slice(i,i+CHUNK));let d2=0,n2=0;errors.length=0;
+        const ch2=[];for(let i=0;i<miss.length;i+=10)ch2.push(miss.slice(i,i+10));let d2=0,n2=0;errors.length=0;
         prog.textContent=`미분류 ${miss.length}건 재검토 중...`;
         async function w2(){while(n2<ch2.length){const c=n2++;try{const resp=await API.call(sysBlocks,'아래 리뷰는 1차에서 분류되지 않았습니다. 각 리뷰를 다시 꼼꼼히 읽고, 키워드 뜻에 해당하면 빠짐없이 분류하세요. 정말 해당 키워드가 없을 때만 비웁니다.\n리뷰:\n'+ch2[c].map(r=>`[${r.row_no}] ${r.text}`).join('\n'),16000);addItems(resp);}catch(e){errors.push('재검토 '+(c+1)+'묶음: '+(e.message||e));}d2++;prog.textContent=`미분류 ${miss.length}건 재검토 중... ${d2}/${ch2.length}`;}}
-        await Promise.all(Array.from({length:Math.min(40,ch2.length)},()=>w2()));
+        await Promise.all(Array.from({length:Math.min(10,ch2.length)},()=>w2()));
       }
       if(!allItems.length)throw new Error('분석 결과가 비었습니다.'+(errors.length?'\n'+errors[0]:''));
-      if(errors.length)flash('일부 묶음 실패 '+errors.length+'건 — 나머지는 표시됩니다');
+      if(errors.length)showErr('재검토 후에도 일부 리뷰를 분류하지 못했어요('+errors.length+'묶음, 네트워크/API 혼잡). 잠시 뒤 다시 분석하면 채워집니다.\n'+errors[0]);
       const expanded=[];allItems.forEach(it=>{const rows=repToRows.get(it.row_no)||[it.row_no];rows.forEach(rn=>expanded.push(Object.assign({},it,{row_no:rn})));});
       lastSavedId=null;lastSavedTitle=null;lastResult=aggregate(expanded,targets.length,pid);
       curRaw=()=>$('ta-reviews').value;$('progfill').style.width='100%';renderReport(lastResult);prog.style.display='none';$('progwrap').style.display='none';
@@ -887,7 +887,7 @@
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.27.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.27.3';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
