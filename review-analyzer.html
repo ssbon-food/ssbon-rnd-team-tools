@@ -575,6 +575,8 @@
 - 각 리뷰를 직접 읽고 해당하는 키워드의 코드를 고릅니다. 긍정 키워드는 P로 시작, 부정 키워드는 N으로 시작하는 코드입니다. 해당 없으면 비웁니다.
 - 문맥/형태소 주의: "~없이","~않아서","~않고" 뒤 긍정이면 부정 분류 금지. (예: "비린내 없이 깔끔"→부정 아님, "짜지 않아서 좋아요"→긍정) 애매하면 부정 안 붙임(보수적).
 - 한 리뷰가 여러 코드 해당 가능.
+- 모든 리뷰 번호를 빠짐없이 검토합니다. '맛있어요', '재구매', '간편해요'처럼 짧은 리뷰도 키워드 뜻에 해당하면 반드시 분류합니다.
+- 코드가 여러 개면 항목을 나눠 씁니다. (예: {"r":3,"k":"P0"},{"r":3,"k":"P2"})
 - 출력은 오직 JSON 하나만. 코드(P0,N0 등)만 쓰고, 근거 문구는 쓰지 않습니다. 긍/부정은 코드 앞글자로 구분됩니다.
 {"items":[{"r":리뷰번호,"k":"코드"}]}`;
   const CHUNK=20;
@@ -599,8 +601,20 @@
       const chunks=[];for(let i=0;i<uniqTargets.length;i+=CHUNK)chunks.push(uniqTargets.slice(i,i+CHUNK));
       let done=0,nextIdx=0;const CONC=Math.min(40,chunks.length),errors=[];
       const upd=()=>{const pct=Math.round(done/chunks.length*100);$('progfill').style.width=pct+'%';prog.textContent=`분석 중... ${done}/${chunks.length} 묶음 (${pct}%) · 고유 ${uniqTargets.length}/${targets.length}건`;};upd();
-      async function worker(){while(nextIdx<chunks.length){const c=nextIdx++;try{const resp=await API.call(sysBlocks,'리뷰:\n'+chunks[c].map(r=>`[${r.row_no}] ${r.text}`).join('\n'),16000);parseItems(resp).forEach(it=>{const code=(it.k||it.keyword||'').trim();const m=codeMap[code];if(!m)return;const rn=(it.r!=null?it.r:it.row_no);if(rn==null)return;allItems.push({row_no:rn,polarity:m.polarity,keyword:m.keyword});});}catch(e){errors.push((c+1)+'묶음: '+(e.message||e));}done++;upd();}}
+      // 응답 항목 → (리뷰번호, 코드들). "P0,P3"·배열·키워드 이름도 받아줌
+      const addItems=resp=>{const got=new Set();parseItems(resp).forEach(it=>{const rn=+(it.r!=null?it.r:it.row_no);if(!rn)return;let ks=it.k!=null?it.k:(it.keyword!=null?it.keyword:it.codes);if(!Array.isArray(ks))ks=String(ks||'').split(/[\s,;|/]+/);ks.forEach(k=>{const m=codeMap[String(k).trim()];if(m){allItems.push({row_no:rn,polarity:m.polarity,keyword:m.keyword});got.add(rn);}});});return got;};
+      const failed=[];
+      async function worker(){while(nextIdx<chunks.length){const c=nextIdx++;try{const resp=await API.call(sysBlocks,'리뷰:\n'+chunks[c].map(r=>`[${r.row_no}] ${r.text}`).join('\n'),16000);addItems(resp);}catch(e){failed.push(c);errors.push((c+1)+'묶음: '+(e.message||e));}done++;upd();}}
       await Promise.all(Array.from({length:CONC},()=>worker()));
+      // 2차: 실패한 묶음 + 분류가 하나도 안 된 리뷰를 다시 확인 (빠뜨림 방지)
+      const hit=new Set(allItems.map(it=>it.row_no));
+      const miss=uniqTargets.filter(r=>!hit.has(r.row_no));
+      if(miss.length){
+        const ch2=[];for(let i=0;i<miss.length;i+=CHUNK)ch2.push(miss.slice(i,i+CHUNK));let d2=0,n2=0;errors.length=0;
+        prog.textContent=`미분류 ${miss.length}건 재검토 중...`;
+        async function w2(){while(n2<ch2.length){const c=n2++;try{const resp=await API.call(sysBlocks,'아래 리뷰는 1차에서 분류되지 않았습니다. 각 리뷰를 다시 꼼꼼히 읽고, 키워드 뜻에 해당하면 빠짐없이 분류하세요. 정말 해당 키워드가 없을 때만 비웁니다.\n리뷰:\n'+ch2[c].map(r=>`[${r.row_no}] ${r.text}`).join('\n'),16000);addItems(resp);}catch(e){errors.push('재검토 '+(c+1)+'묶음: '+(e.message||e));}d2++;prog.textContent=`미분류 ${miss.length}건 재검토 중... ${d2}/${ch2.length}`;}}
+        await Promise.all(Array.from({length:Math.min(40,ch2.length)},()=>w2()));
+      }
       if(!allItems.length)throw new Error('분석 결과가 비었습니다.'+(errors.length?'\n'+errors[0]:''));
       if(errors.length)flash('일부 묶음 실패 '+errors.length+'건 — 나머지는 표시됩니다');
       const expanded=[];allItems.forEach(it=>{const rows=repToRows.get(it.row_no)||[it.row_no];rows.forEach(rn=>expanded.push(Object.assign({},it,{row_no:rn})));});
@@ -873,7 +887,7 @@
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.27.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.27.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
