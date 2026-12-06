@@ -346,7 +346,11 @@
   async function insertShare(row){const{data,error}=await sb.from('shared_review_analyses').insert(row).select('id').single();if(error){if(/shared_with|source_id|column/i.test(error.message||''))throw new Error('공유 대상 지정 기능을 쓰려면 관리자가 db/review_share_targets.sql을 먼저 실행해야 합니다.');throw error;}return data;}
   let curRaw=null, curView={ev:{},ch:null,rt:null};
   function fmtDate(d){const m=(''+(d||'')).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?m[1]+'년'+m[2].padStart(2,'0')+'월'+m[3].padStart(2,'0')+'일':'';}
-  function showRawModal(text){$('kw-modal-title').textContent='원본 리뷰 (붙여넣은 rawdata)';$('kw-modal-body').innerHTML='<pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.6;max-height:60vh;overflow:auto;margin:0;">'+esc(text||'(저장된 원본이 없습니다)')+'</pre>';$('kw-bg').classList.add('show');}
+  const REANALYZE=(t,pid)=>{try{sessionStorage.setItem('ssbon_reanalyze',JSON.stringify({raw:t,pid}));}catch(_){alert('원본이 너무 커서 넘길 수 없어요. [리뷰 복사] 후 분석기에 붙여넣어 주세요.');return;}location.href='review-analyzer.html';};
+  function showRawModal(text){const has=!!text;$('kw-modal-title').textContent='원본 리뷰';$('kw-modal-body').innerHTML=(has?'<div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px;"><button class="btn btn-sm" id="raw-copy">📋 리뷰 복사</button><button class="btn btn-sm btn-primary" id="raw-re">🔁 다시 분석하기</button></div>':'')+'<pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.6;max-height:60vh;overflow:auto;margin:0;">'+esc(text||'(저장된 원본이 없습니다)')+'</pre>';$('kw-bg').classList.add('show');
+    if(!has)return;
+    $('raw-copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);flash('✓ 리뷰를 복사했어요');}catch(_){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');flash('✓ 리뷰를 복사했어요');}catch(__){alert('복사에 실패했어요. 직접 선택해서 복사해 주세요.');}ta.remove();}};
+    $('raw-re').onclick=()=>{const pid=(lastResult&&lastResult.product_id)||'';REANALYZE(text,pid);};}
   function renderReport(R,filterCh){
     const cb=(filterCh&&R.chanBreak&&R.chanBreak[filterCh])?R.chanBreak[filterCh]:null;
     const posArr=cb?cb.pos:R.agg.pos, negArr=cb?cb.neg:R.agg.neg;
@@ -467,7 +471,7 @@
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.27.4';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.27.5';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
