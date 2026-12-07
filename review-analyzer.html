@@ -810,32 +810,74 @@
   function bindPeriod(R,ch){const box=$('per-box');if(!box)return;
     box.querySelectorAll('[data-pg]').forEach(b=>b.addEventListener('click',()=>{perGran=b.dataset.pg;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);}));
     const sel=$('per-metric');if(sel)sel.addEventListener('change',()=>{perMetric=sel.value;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);});}
-  function renderReport(R,filterCh){
+  // ── 보고서 필터(채널·기간): 리뷰별 분류로 모든 섹션을 다시 계산 ──
+  const isoD=d=>{const m=(''+(d||'')).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return '';const y=m[1].length===2?'20'+m[1]:m[1];return y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');};
+  function normF(f){if(!f)return{ch:null,from:'',to:''};if(typeof f==='string')return{ch:f,from:'',to:''};return{ch:f.ch||null,from:f.from||'',to:f.to||''};}
+  function viewOf(R,F){
+    if(!(F.ch||F.from||F.to))return null;const S=R.sentRows,RM=R.rowMeta||{};
+    if(!S||!(S.pos.length+S.neg.length+S.mix.length+S.none.length))return null;
+    if((F.from||F.to)&&!Object.values(RM).some(m=>m&&m.date))return null;
+    const ok=n=>{const m=RM[n]||{};if(F.ch&&m.channel!==F.ch)return false;if(F.from||F.to){const d=isoD(m.date);if(!d)return false;if(F.from&&d<F.from)return false;if(F.to&&d>F.to)return false;}return true;};
+    const sr={pos:S.pos.filter(ok),neg:S.neg.filter(ok),mix:S.mix.filter(ok),none:S.none.filter(ok)};
+    const ev={pos:{},neg:{}},agg={pos:[],neg:[]};
+    ['pos','neg'].forEach(pol=>{Object.entries((R.ev||{})[pol]||{}).forEach(([k,l])=>{const f=l.filter(e=>ok(e.row_no));if(f.length){ev[pol][k]=f;agg[pol].push({keyword:k,count:f.length});}});agg[pol].sort((a,b)=>b.count-a.count);});
+    const all=Object.keys(RM).filter(n=>ok(n));let rs=0,rn=0;const ds=[];all.forEach(n=>{const m=RM[n];if(m.rating!=null&&m.rating!==''){rs+=+m.rating;rn++;}const d=isoD(m.date);if(d)ds.push(d);});ds.sort();
+    const analyzedN=sr.pos.length+sr.neg.length+sr.mix.length+sr.none.length;
+    const total=(F.ch&&!F.from&&!F.to&&R.chanBreak&&R.chanBreak[F.ch])?R.chanBreak[F.ch].total:Math.max(all.length,analyzedN);
+    return Object.assign({},R,{agg,ev,sentRows:sr,sentSplit:{pos:sr.pos.length,neg:sr.neg.length,mix:sr.mix.length,none:sr.none.length},analyzedN,review_count:total,ratingAvg:rn?rs/rn:null,ratingN:rn,dateFrom:ds[0]||'',dateTo:ds[ds.length-1]||'',_rowsOk:ok});
+  }
+  function filterPanelHTML(R,F){
+    const chs=Object.keys(R.chanBreak||{}).sort((a,b)=>R.chanBreak[b].total-R.chanBreak[a].total);
+    const ds=Object.values(R.rowMeta||{}).map(m=>isoD(m&&m.date)).filter(Boolean).sort();const mn=ds[0]||'',mx=ds[ds.length-1]||'';
+    const rowBased=!!(R.sentRows&&(R.sentRows.pos.length+R.sentRows.neg.length+R.sentRows.mix.length+R.sentRows.none.length));
+    const on=!!(F.ch||F.from||F.to);
+    const fd=d=>d?fmtDate(d):'';
+    const sum=on?[F.ch?'채널 '+esc(F.ch):'',(F.from||F.to)?fd(F.from||mn)+' ~ '+fd(F.to||mx):''].filter(Boolean).join('<br>'):'전체';
+    return `<aside class="rep-fbar" id="rep-fbar"><div class="rf-h"><b>필터</b>${on?'<button class="rf-reset" id="rf-reset">초기화</button>':''}</div>
+      <div class="rf-now${on?' on':''}">${sum}</div>
+      ${chs.length>1?`<label class="rf-l">채널</label><select id="rf-ch"><option value="">전체 채널</option>${chs.map(c=>`<option value="${esc(c)}"${F.ch===c?' selected':''}>${esc(c)} (${R.chanBreak[c].total.toLocaleString('ko-KR')})</option>`).join('')}</select>`:''}
+      ${rowBased&&mn?`<label class="rf-l">기간</label><input type="date" id="rf-from" min="${mn}" max="${mx}" value="${F.from||mn}"><span class="rf-tilde">~</span><input type="date" id="rf-to" min="${mn}" max="${mx}" value="${F.to||mx}">`:'<p class="rf-note">기간 필터는 리뷰별 날짜가 있는 보고서에서 쓸 수 있어요.</p>'}
+    </aside>`;
+  }
+  function placeFilterPanel(){const p=$('rep-fbar'),card=$('result-card');if(!p||!card)return;const r=card.getBoundingClientRect();if(window.innerWidth-r.right>=236){p.classList.add('side');p.style.left=(r.right+16)+'px';}else{p.classList.remove('side');p.style.left='';}}
+  window.addEventListener('resize',placeFilterPanel);
+  function bindFilterPanel(R,F){
+    const go=nf=>{renderReport(R,nf);};
+    const ch=$('rf-ch');if(ch)ch.addEventListener('change',()=>go(Object.assign({},F,{ch:ch.value||null})));
+    const fr=$('rf-from'),to=$('rf-to');
+    const dchg=()=>{let a=fr.value,b=to.value;if(a&&b&&a>b)[a,b]=[b,a];const mn=fr.min,mx=fr.max;go(Object.assign({},F,{from:(a&&a>mn)?a:'',to:(b&&b<mx)?b:''}));};
+    if(fr)fr.addEventListener('change',dchg);if(to)to.addEventListener('change',dchg);
+    const rs=$('rf-reset');if(rs)rs.addEventListener('click',()=>go(null));
+    placeFilterPanel();
+  }
+  function renderReport(R,fArg){
+    const F=normF(fArg),V=viewOf(R,F),D=V||R,isF=!!(F.ch||F.from||F.to);
+    const filterCh=(!V&&F.ch)?F.ch:null;
     const cb=(filterCh&&R.chanBreak&&R.chanBreak[filterCh])?R.chanBreak[filterCh]:null;
-    const posArr=cb?cb.pos:R.agg.pos, negArr=cb?cb.neg:R.agg.neg;
-    const N=cb?(cb.analyzed||1):(R.analyzedN||1);
-    const total=cb?cb.total:R.review_count;
+    const posArr=cb?cb.pos:D.agg.pos, negArr=cb?cb.neg:D.agg.neg;
+    const N=cb?(cb.analyzed||1):(D.analyzedN||1);
+    const total=cb?cb.total:D.review_count;
     const posN=posArr.reduce((s,x)=>s+x.count,0),negN=negArr.reduce((s,x)=>s+x.count,0);
-    const from=cb?cb.from:R.dateFrom, to=cb?cb.to:R.dateTo;
+    const from=cb?cb.from:D.dateFrom, to=cb?cb.to:D.dateTo;
     const sect=(arr,pol,title)=>{if(!arr.length)return '<p class="hint mt8">'+title+': 해당 키워드 없음</p>';let h='<table class="agg agg-'+pol+'"><thead><tr><th>'+title+' 키워드</th><th style="width:70px;">건수</th><th style="width:60px;">비율</th><th style="width:150px;"></th></tr></thead><tbody>';arr.forEach(x=>{const p=(x.count/N*100).toFixed(1);h+=`<tr><td><a href="#" class="kwlink" data-pol="${pol}" data-kw="${esc(x.keyword)}">${esc(x.keyword)}</a></td><td class="n">${x.count}</td><td class="n">${p}%</td><td><div class="bar ${pol}"><span style="width:${p}%;"></span></div></td></tr>`;});return h+'</tbody></table>';};
     let html='';let secNo=0;
     const secH=(t,extra)=>`<div class="rep-sec"><span class="rep-n">${++secNo}</span><span>${t}</span>${extra||''}</div>`;
     // 1. 보고서 개요
-    const rawBtn=(!filterCh&&curRaw)?'<button class="btn btn-sm" id="btn-rawdata" style="margin-left:auto;">📋 원본 리뷰</button>':'';
+    const rawBtn=(!isF&&curRaw)?'<button class="btn btn-sm" id="btn-rawdata" style="margin-left:auto;">📋 원본 리뷰</button>':'';
     html+=secH('보고서 개요',rawBtn);
-    const rAvg=filterCh?((R.chanRating||{})[filterCh]):R.ratingAvg;
+    const rAvg=cb?((R.chanRating||{})[filterCh]):D.ratingAvg;
     const kpi=(l,v)=>`<div class="rep-kpi"><span>${l}</span><b>${v}</b></div>`;
-    html+=`<div class="rep-ov"><div class="rep-title">${esc(R.product_name||'')}${filterCh?`<span class="rep-chf">채널: ${esc(filterCh)} <a href="#" id="back-all">✕ 전체 보기</a></span>`:''}</div>`
-      +`<div class="rep-kpis">${kpi('리뷰 기간',(from&&to)?fmtDate(from)+' ~ '+fmtDate(to):'-')}${kpi('전체 리뷰',(total||0).toLocaleString('ko-KR')+'건')}${kpi('분석 대상',N.toLocaleString('ko-KR')+'건')}${kpi('평균 별점',rAvg!=null?'★'+(+rAvg).toFixed(1):'-')}${!filterCh&&R.set_name?kpi('키워드 사전',esc(R.set_name)):''}</div>`;
-    if(!filterCh){
+    html+=`<div class="rep-ov"><div class="rep-title">${esc(R.product_name||'')}${isF?`<span class="rep-chf">필터 적용 중 <a href="#" id="back-all">✕ 해제</a></span>`:''}</div>`
+      +`<div class="rep-kpis">${kpi('리뷰 기간',(from&&to)?fmtDate(from)+' ~ '+fmtDate(to):'-')}${kpi('전체 리뷰',(total||0).toLocaleString('ko-KR')+'건')}${kpi('분석 대상',N.toLocaleString('ko-KR')+'건')}${kpi('평균 별점',rAvg!=null?'★'+(+rAvg).toFixed(1):'-')}${!isF&&R.set_name?kpi('키워드 사전',esc(R.set_name)):''}</div>`;
+    if(!F.ch){
       const chs=Object.keys(R.chanBreak||{}).sort((a,b)=>R.chanBreak[b].total-R.chanBreak[a].total);
       if(chs.length){
-        const om={};Object.values(R.rowMeta||{}).forEach(m=>{if(m&&m.channel&&m.option){(om[m.channel]=om[m.channel]||{})[m.option]=(om[m.channel][m.option]||0)+1;}});
+        const om={};Object.entries(R.rowMeta||{}).forEach(([rn,m])=>{if(D._rowsOk&&!D._rowsOk(rn))return;if(m&&m.channel&&m.option){(om[m.channel]=om[m.channel]||{})[m.option]=(om[m.channel][m.option]||0)+1;}});
         const hasOpt=Object.keys(om).length>0;
         let t=`<details class="rep-tg"><summary><b>채널 통계</b><span class="hint">${chs.length}개 채널 · ${chs.map(c=>esc(c)+' '+R.chanBreak[c].total.toLocaleString('ko-KR')).join(' · ')}</span></summary><table class="agg rep-ch"><thead><tr><th>채널 / 구매옵션</th><th class="n" style="width:70px;">리뷰</th><th class="n" style="width:70px;">분석대상</th><th class="n" style="width:110px;">긍정 리뷰</th><th class="n" style="width:110px;">부정 리뷰</th><th class="n" style="width:56px;">별점</th><th class="n" style="width:190px;">기간</th></tr></thead><tbody>`;
-        const SR=R.sentRows||null,RM=R.rowMeta||{};
-        chs.forEach(ch=>{const c=R.chanBreak[ch];let sp=c.split;if(!sp&&SR){sp={pos:0,neg:0,mix:0,none:0};['pos','neg','mix','none'].forEach(k=>(SR[k]||[]).forEach(n=>{if((RM[n]||{}).channel===ch)sp[k]++;}));}
-          const base=sp?((sp.pos+sp.neg+sp.mix+sp.none)||c.analyzed||1):(c.analyzed||1),pR=sp?sp.pos+sp.mix:c.posN,nR=sp?sp.neg+sp.mix:c.negN,pp=(pR/base*100).toFixed(1),np=(nR/base*100).toFixed(1),rt=(R.chanRating&&R.chanRating[ch]!=null)?'★'+R.chanRating[ch].toFixed(1):'-';
+        const SR=D.sentRows||null,RM=R.rowMeta||{},okR=D._rowsOk||null;
+        chs.forEach(ch=>{let c=R.chanBreak[ch];if(okR){let t=0,rs=0,rn=0;const ds=[];Object.entries(RM).forEach(([rn0,m])=>{if(m&&m.channel===ch&&okR(rn0)){t++;if(m.rating!=null&&m.rating!==''){rs+=+m.rating;rn++;}const d=isoD(m.date);if(d)ds.push(d);}});ds.sort();c=Object.assign({},c,{total:t,from:ds[0]||'',to:ds[ds.length-1]||'',_r:rn?rs/rn:null});}let sp=okR?null:c.split;if(!sp&&SR){sp={pos:0,neg:0,mix:0,none:0};['pos','neg','mix','none'].forEach(k=>(SR[k]||[]).forEach(n=>{if((RM[n]||{}).channel===ch)sp[k]++;}));}
+          const base=sp?((sp.pos+sp.neg+sp.mix+sp.none)||c.analyzed||1):(c.analyzed||1),pR=sp?sp.pos+sp.mix:c.posN,nR=sp?sp.neg+sp.mix:c.negN,pp=(pR/base*100).toFixed(1),np=(nR/base*100).toFixed(1),rt=okR?(c._r!=null?'★'+c._r.toFixed(1):'-'):((R.chanRating&&R.chanRating[ch]!=null)?'★'+R.chanRating[ch].toFixed(1):'-');
           t+=`<tr class="rep-chrow"><td><a href="#" class="chlink" data-ch="${esc(ch)}" title="이 채널만 보기">${esc(ch)}</a></td><td class="n">${c.total.toLocaleString('ko-KR')}</td><td class="n">${(sp?base:(c.analyzed||0)).toLocaleString('ko-KR')}</td><td class="n">${sp?pR.toLocaleString('ko-KR')+' ('+pp+'%)':'-'}</td><td class="n">${sp?nR.toLocaleString('ko-KR')+' ('+np+'%)':'-'}</td><td class="n">${rt}</td><td class="n" style="font-size:11.5px;">${c.from?fmtDate(c.from)+' ~ '+fmtDate(c.to):'-'}</td></tr>`;
           Object.entries(om[ch]||{}).sort((a,b)=>b[1]-a[1]).forEach(([o,v])=>{t+=`<tr class="rep-optrow"><td>└ ${esc(o)}</td><td class="n">${v.toLocaleString('ko-KR')}</td><td></td><td></td><td></td><td></td><td></td></tr>`;});});
         t+='</tbody></table>';
@@ -846,21 +888,21 @@
     }
     html+='</div>';
     // 2. 키워드 통계
-    html+=secH('키워드 통계')+sentHTML(cb?cb.split:R.sentSplit,!!(R.sentRows&&(R.sentRows.pos.length+R.sentRows.neg.length+R.sentRows.mix.length+R.sentRows.none.length)));
+    html+=secH('키워드 통계')+sentHTML(cb?cb.split:D.sentSplit,!!(D.sentRows&&(D.sentRows.pos.length+D.sentRows.neg.length+D.sentRows.mix.length+D.sentRows.none.length)));
     // 3. AI 인사이트
-    if(!filterCh)html+=secH('AI 인사이트')+insightHTML(R);
+    if(!isF)html+=secH('AI 인사이트')+insightHTML(R);
     // 4. 키워드별 통계
     html+=secH('키워드별 통계')+'<div class="mt8">'+sect(posArr,'pos','긍정')+'</div><div class="mt12">'+sect(negArr,'neg','부정')+'</div>';
     // 5. 기간별 통계
-    {const ph=periodHTML(R,filterCh||null);if(ph)html+=secH('기간별 통계')+ph;}
-    $('report').innerHTML=html;
-    curView={ev:R.ev||{},ch:filterCh||null,rt:rowText,terms:R.termsMap||{},meta:R.rowMeta||{}};
+    {const ph=periodHTML(D,filterCh||null);if(ph)html+=secH('기간별 통계')+ph;}
+    $('report').innerHTML=filterPanelHTML(R,F)+html;
+    curView={ev:D.ev||{},ch:filterCh||null,rt:rowText,terms:R.termsMap||{},meta:R.rowMeta||{}};
     document.querySelectorAll('#report .kwlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openKwReviews(a.dataset.pol,a.dataset.kw);}));
-    document.querySelectorAll('#report .chlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();renderReport(R,a.dataset.ch);}));
+    document.querySelectorAll('#report .chlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();renderReport(R,Object.assign({},F,{ch:a.dataset.ch}));}));
     const ba=$('back-all');if(ba)ba.addEventListener('click',e=>{e.preventDefault();renderReport(R);});
-    bindPeriod(R,filterCh||null);
+    bindPeriod(D,filterCh||null);bindFilterPanel(R,F);
     document.querySelectorAll('#report .ins-click').forEach(a=>a.addEventListener('click',()=>openInsightReviews(R,a.dataset.sec,+a.dataset.i)));
-    document.querySelectorAll('#report .sentlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openSentReviews(R,a.dataset.s,filterCh||null);}));
+    document.querySelectorAll('#report .sentlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openSentReviews(D,a.dataset.s,filterCh||null);}));
     const ibt=$('btn-insight');if(ibt&&typeof genInsights==='function')ibt.addEventListener('click',()=>genInsights(R));
     const rb=$('btn-rawdata');if(rb)rb.addEventListener('click',async()=>{try{const t=(typeof curRaw==='function')?await curRaw():curRaw;showRawModal(t);}catch(_){showRawModal('');}});
   }
@@ -961,7 +1003,7 @@
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.29.3';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.30.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

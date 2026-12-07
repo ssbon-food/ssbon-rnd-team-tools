@@ -214,3 +214,14 @@ table.agg-neg thead th{background:#ffe9eb;color:var(--t-red)!important;}
 .rep-tg summary::-webkit-details-marker{display:none;} .rep-tg summary:before{content:'▸';color:var(--t-g500);} .rep-tg[open] summary:before{content:'▾';}
 .rep-ch{margin-top:8px;} .rep-chrow td{font-weight:600;} .rep-optrow td{font-size:12.5px;color:var(--t-g600);} .rep-optrow td:first-child{padding-left:22px;}
 #report .ins-title{display:none;} #report .per-head > b{display:none;}
+
+/* 보고서 필터 패널 */
+.rep-fbar{position:sticky;top:64px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff;border:1px solid var(--t-g200);border-radius:12px;padding:10px 12px;margin:0 0 6px;box-shadow:0 4px 14px rgba(0,0,0,.05);font-size:12.5px;}
+.rep-fbar .rf-h{display:flex;align-items:center;gap:8px;} .rep-fbar .rf-h b{font-size:13.5px;}
+.rf-reset{font-family:inherit;font-size:11.5px;border:none;background:var(--t-g100);color:var(--t-g700);border-radius:999px;padding:3px 9px;cursor:pointer;}
+.rf-now{font-weight:700;color:var(--t-g600);} .rf-now.on{color:var(--t-blue-h);}
+.rf-l{font-size:12px;font-weight:600;color:var(--t-g600);} .rep-fbar select,.rep-fbar input[type=date]{font-family:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--t-g200);border-radius:8px;background:#fff;}
+.rf-tilde{color:var(--t-g500);} .rf-note{font-size:11.5px;color:var(--t-g500);margin:0;}
+.rep-fbar.side{position:fixed;top:96px;width:210px;flex-direction:column;align-items:stretch;margin:0;padding:14px;}
+.rep-fbar.side .rf-h{justify-content:space-between;} .rep-fbar.side .rf-now{padding:8px 10px;background:var(--t-g50,#f9fafb);border-radius:8px;line-height:1.5;} .rep-fbar.side .rf-now.on{background:var(--t-blue-50);}
+.rep-fbar.side .rf-l{margin-top:6px;} .rep-fbar.side .rf-tilde{text-align:center;line-height:1;}
