@@ -358,7 +358,7 @@
     const S=R.sentRows||{},meta=R.rowMeta||{};const rows=[...(S.pos||[]),...(S.neg||[]),...(S.mix||[]),...(S.none||[])].filter(n=>!ch||((meta[n]||{}).channel===ch));
     const P=new Set([...(S.pos||[]),...(S.mix||[])]),Ng=new Set([...(S.neg||[]),...(S.mix||[])]);
     let kwSet=null;if(perMetric!=='sent'){const[pol,...k]=perMetric.split(':');kwSet=new Set((((R.ev||{})[pol]||{})[k.join(':')]||[]).map(e=>e.row_no));}
-    const B={};rows.forEach(n=>{const k=perKey((meta[n]||{}).date,g);if(!k)return;const b=B[k]=B[k]||{k,n:0,p:0,ng:0,none:0,rs:0,rn:0,kw:0};b.n++;if(P.has(n))b.p++;if(Ng.has(n))b.ng++;if(!P.has(n)&&!Ng.has(n))b.none++;const r=(meta[n]||{}).rating;if(r!=null&&r!==''){b.rs+=+r;b.rn++;}if(kwSet&&kwSet.has(n))b.kw++;});
+    const B={};rows.forEach(n=>{const k=perKey((meta[n]||{}).date,g);if(!k)return;const b=B[k]=B[k]||{k,n:0,p:0,ng:0,none:0,rs:0,rn:0,kw:0,L:{all:[],p:[],ng:[],none:[],kw:[]}};b.n++;b.L.all.push(n);if(P.has(n)){b.p++;b.L.p.push(n);}if(Ng.has(n)){b.ng++;b.L.ng.push(n);}if(!P.has(n)&&!Ng.has(n)){b.none++;b.L.none.push(n);}const r=(meta[n]||{}).rating;if(r!=null&&r!==''){b.rs+=+r;b.rn++;}if(kwSet&&kwSet.has(n)){b.kw++;b.L.kw.push(n);}});
     return Object.values(B).sort((a,b)=>a.k.localeCompare(b.k));
   }
   function perChart(list){
@@ -383,13 +383,19 @@
     const gb=(v,l)=>`<button class="pchip${perGran===v?' on':''}" data-pg="${v}">${l}</button>`;
     const kwCol=perMetric!=='sent';
     let t=`<table class="agg per-tbl"><thead><tr><th>기간</th><th class="n" style="width:64px;">리뷰</th><th class="n" style="width:70px;">평균 별점</th><th class="n" style="width:104px;">긍정</th><th class="n" style="width:104px;">부정</th><th class="n" style="width:104px;">미분류</th>${kwCol?'<th class="n" style="width:120px;">선택 키워드</th>':''}</tr></thead><tbody>`;
-    list.slice().reverse().forEach(b=>{const pc=v=>(v/b.n*100).toFixed(1)+'% <span class="per-c">('+v.toLocaleString('ko-KR')+')</span>';t+=`<tr${b.n<10?' class="per-few"':''}><td>${b.k}</td><td class="n">${b.n.toLocaleString('ko-KR')}</td><td class="n">${b.rn?'★'+(b.rs/b.rn).toFixed(1):'-'}</td><td class="n">${pc(b.p)}</td><td class="n">${pc(b.ng)}</td><td class="n">${pc(b.none)}</td>${kwCol?`<td class="n"><b>${pc(b.kw)}</b></td>`:''}</tr>`;});
+    list.slice().reverse().forEach(b=>{const lk=(t,inner)=>`<a href="#" class="perlink" data-pk="${b.k}" data-pt="${t}">${inner}</a>`;const pc=(v,t)=>v?lk(t,(v/b.n*100).toFixed(1)+'% <span class="per-c">('+v.toLocaleString('ko-KR')+')</span>'):'0.0% <span class="per-c">(0)</span>';t+=`<tr${b.n<10?' class="per-few"':''}><td>${b.k}</td><td class="n">${lk('all',b.n.toLocaleString('ko-KR'))}</td><td class="n">${b.rn?'★'+(b.rs/b.rn).toFixed(1):'-'}</td><td class="n">${pc(b.p,'p')}</td><td class="n">${pc(b.ng,'ng')}</td><td class="n">${pc(b.none,'none')}</td>${kwCol?`<td class="n"><b>${pc(b.kw,'kw')}</b></td>`:''}</tr>`;});
     t+='</tbody></table>';
     return `<div class="mt12 per-box" id="per-box"><div class="per-head"><b>기간별 통계</b><span class="per-gran">${gb('m','월별')}${gb('q','분기별')}${gb('y','연도별')}</span><select id="per-metric"><option value="sent"${perMetric==='sent'?' selected':''}>긍정·부정 언급률</option>${kwOpts}</select></div>${perChart(list)}<details class="per-det"${list.length<=12?' open':''}><summary>기간별 표 (${list.length}개 기간)</summary>${t}</details></div>`;
   }
   function bindPeriod(R,ch){const box=$('per-box');if(!box)return;
     box.querySelectorAll('[data-pg]').forEach(b=>b.addEventListener('click',()=>{perGran=b.dataset.pg;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);}));
-    const sel=$('per-metric');if(sel)sel.addEventListener('change',()=>{perMetric=sel.value;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);});}
+    const sel=$('per-metric');if(sel)sel.addEventListener('change',()=>{perMetric=sel.value;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);});
+    box.querySelectorAll('.perlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const b=perData(R,ch,perGran).find(x=>x.k===a.dataset.pk);if(!b)return;const t=a.dataset.pt;
+      const kwName=perMetric!=='sent'?perMetric.split(':').slice(1).join(':'):'';const LB={all:'전체',p:'긍정 언급',ng:'부정 언급',none:'미분류',kw:kwName};
+      const TM=R.termsMap||{},polT=pol=>Object.keys(((R.ev||{})[pol])||{}).flatMap(k=>TM[k]||[]);
+      const terms=t==='p'?polT('pos'):t==='ng'?polT('neg'):t==='kw'?(TM[kwName]||[]):[];
+      const L=(b.L[t]||[]).slice().sort((x,y)=>x-y),cap=300;
+      showReviewModal(`${b.k} · ${LB[t]} 리뷰${ch?' · '+ch:''} (${L.length.toLocaleString('ko-KR')}건${L.length>cap?', 앞 '+cap+'건':''})`,L.slice(0,cap).map(n=>({row_no:n})),rowText,terms,R.rowMeta||{});}));}
   // ── 보고서 필터(채널·기간): 리뷰별 분류로 모든 섹션을 다시 계산 ──
   const isoD=d=>{const m=(''+(d||'')).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return '';const y=m[1].length===2?'20'+m[1]:m[1];return y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');};
   function normF(f){if(!f)return{ch:null,from:'',to:''};if(typeof f==='string')return{ch:f,from:'',to:''};return{ch:f.ch||null,from:f.from||'',to:f.to||''};}
@@ -419,8 +425,9 @@
       ${rowBased&&mn?`<label class="rf-l">기간</label><input type="date" id="rf-from" min="${mn}" max="${mx}" value="${F.from||mn}"><span class="rf-tilde">~</span><input type="date" id="rf-to" min="${mn}" max="${mx}" value="${F.to||mx}">`:'<p class="rf-note">기간 필터는 리뷰별 날짜가 있는 보고서에서 쓸 수 있어요.</p>'}
     </aside>`;
   }
-  function placeFilterPanel(){const p=$('rep-fbar'),card=$('result-card');if(!p||!card)return;const r=card.getBoundingClientRect();if(window.innerWidth-r.right>=236){p.classList.add('side');p.style.left=(r.right+16)+'px';}else{p.classList.remove('side');p.style.left='';}}
-  window.addEventListener('resize',placeFilterPanel);
+  let _pfTry=0;
+  function placeFilterPanel(){const p=$('rep-fbar'),card=$('result-card');if(!p||!card)return;const r=card.getBoundingClientRect();if(!r.width){p.classList.remove('side');if(_pfTry++<60)requestAnimationFrame(placeFilterPanel);return;}_pfTry=0;if(window.innerWidth-r.right>=236){p.classList.add('side');p.style.left=(r.right+16)+'px';}else{p.classList.remove('side');p.style.left='';}}
+  window.addEventListener('resize',placeFilterPanel);window.addEventListener('scroll',()=>{const p=$('rep-fbar');if(p&&!p.classList.contains('side'))placeFilterPanel();},{passive:true});
   function bindFilterPanel(R,F){
     const go=nf=>{renderReport(R,nf);};
     const ch=$('rf-ch');if(ch)ch.addEventListener('change',()=>go(Object.assign({},F,{ch:ch.value||null})));
@@ -632,7 +639,7 @@
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.30.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.30.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
