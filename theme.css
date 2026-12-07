@@ -192,3 +192,11 @@ table.agg-neg thead th{background:#ffe9eb;color:var(--t-red)!important;}
 .vch-x b{display:inline-block;min-width:16px;font-size:10.5px;color:#fff;background:var(--t-g600,#6b7684);border-radius:8px;margin-right:2px;}
 
 .cmp-sortsel{display:flex;align-items:center;gap:6px;} .cmp-sortsel select{font-family:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--t-g200);border-radius:8px;background:#fff;max-width:340px;}
+
+/* 보고서: 기간별 통계 */
+.per-box{border:1px solid var(--t-g200);border-radius:14px;padding:14px 16px;background:#fff;}
+.per-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;} .per-head b{font-size:14px;}
+.per-gran{display:flex;gap:4px;} .per-gran .pchip{font-family:inherit;font-size:12px;font-weight:600;border:none;border-radius:999px;padding:5px 11px;background:var(--t-g100);color:var(--t-g700);cursor:pointer;} .per-gran .pchip.on{background:var(--t-g800,#333d4b);color:#fff;}
+.per-head select{margin-left:auto;font-family:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--t-g200);border-radius:8px;background:#fff;max-width:280px;}
+.per-lgs{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--t-g700);margin:2px 0 4px;} .per-lg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px;}
+.per-det summary{cursor:pointer;font-size:12.5px;color:var(--t-g600);margin:6px 0;} .per-tbl tr.per-few td{color:var(--t-g500);}

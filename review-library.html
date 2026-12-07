@@ -351,6 +351,45 @@
     if(!has)return;
     $('raw-copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);flash('✓ 리뷰를 복사했어요');}catch(_){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');flash('✓ 리뷰를 복사했어요');}catch(__){alert('복사에 실패했어요. 직접 선택해서 복사해 주세요.');}ta.remove();}};
     $('raw-re').onclick=()=>{const pid=(lastResult&&lastResult.product_id)||'';REANALYZE(text,pid);};}
+  // ── 기간별 통계 (월/분기/연) ──
+  let perGran='',perMetric='sent';
+  function perKey(d,g){const m=(''+(d||'')).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return '';const y=m[1].length===2?'20'+m[1]:m[1],mo=+m[2];return g==='y'?y:g==='q'?y+' Q'+Math.ceil(mo/3):y+'.'+String(mo).padStart(2,'0');}
+  function perData(R,ch,g){
+    const S=R.sentRows||{},meta=R.rowMeta||{};const rows=[...(S.pos||[]),...(S.neg||[]),...(S.mix||[]),...(S.none||[])].filter(n=>!ch||((meta[n]||{}).channel===ch));
+    const P=new Set([...(S.pos||[]),...(S.mix||[])]),Ng=new Set([...(S.neg||[]),...(S.mix||[])]);
+    let kwSet=null;if(perMetric!=='sent'){const[pol,...k]=perMetric.split(':');kwSet=new Set((((R.ev||{})[pol]||{})[k.join(':')]||[]).map(e=>e.row_no));}
+    const B={};rows.forEach(n=>{const k=perKey((meta[n]||{}).date,g);if(!k)return;const b=B[k]=B[k]||{k,n:0,p:0,ng:0,none:0,rs:0,rn:0,kw:0};b.n++;if(P.has(n))b.p++;if(Ng.has(n))b.ng++;if(!P.has(n)&&!Ng.has(n))b.none++;const r=(meta[n]||{}).rating;if(r!=null&&r!==''){b.rs+=+r;b.rn++;}if(kwSet&&kwSet.has(n))b.kw++;});
+    return Object.values(B).sort((a,b)=>a.k.localeCompare(b.k));
+  }
+  function perChart(list){
+    if(list.length<2)return '';
+    const W=720,H=190,L=34,Rr=28,T=14,Bt=26,iw=W-L-Rr,ih=H-T-Bt;
+    const ser=perMetric==='sent'?[{nm:'긍정 언급률',c:'#3182f6',v:b=>b.p/b.n*100},{nm:'부정 언급률',c:'#f04452',v:b=>b.ng/b.n*100}]:[{nm:perMetric.split(':').slice(1).join(':')+' 언급률',c:perMetric.startsWith('neg')?'#f04452':'#3182f6',v:b=>b.kw/b.n*100}];
+    const mx=Math.max(1,...list.flatMap(b=>ser.map(s=>s.v(b))));const step=[1,2,5,10,20,25].find(x=>mx/x<=5)||25,top=Math.ceil(mx/step)*step;
+    const x=i=>L+(list.length===1?iw/2:i*iw/(list.length-1)),y=v=>T+ih-(v/top*ih);
+    let g='';for(let t=0;t<=top+1e-9;t+=step){g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(t)}" y2="${y(t)}" stroke="#f2f4f6"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="10" fill="#8b95a1">${t}%</text>`;}
+    const every=Math.ceil(list.length/12);list.forEach((b,i)=>{if((list.length-1-i)%every===0)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="10" fill="#8b95a1">${b.k}</text>`;});
+    ser.forEach(s=>{const pts=list.map((b,i)=>`${x(i)},${y(s.v(b))}`).join(' ');g+=`<polyline points="${pts}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round"/>`;
+      list.forEach((b,i)=>{const v=s.v(b);g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${b.n<10?2.5:3}" fill="${b.n<10?'#fff':s.c}" stroke="${s.c}" stroke-width="2"><title>${b.k} · ${s.nm} ${v.toFixed(1)}% (리뷰 ${b.n}건)</title></circle>`;});
+      const li=list.length-1;g+=`<text x="${x(li)-6}" y="${y(s.v(list[li]))-8}" text-anchor="end" font-size="11" font-weight="700" fill="#333d4b">${s.v(list[li]).toFixed(1)}%</text>`;});
+    const lg=ser.map(s=>`<span class="per-lg"><i style="background:${s.c}"></i>${esc(s.nm)}</span>`).join('');
+    return `<div class="per-chart"><div class="per-lgs">${lg}<span class="hint">빈 점 = 리뷰 10건 미만</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="기간별 추이">${g}</svg></div>`;
+  }
+  function periodHTML(R,ch){
+    const S=R.sentRows||{};if(!((S.pos||[]).length+(S.neg||[]).length+(S.mix||[]).length+(S.none||[]).length))return '';
+    if(!perGran){const ms=perData(R,ch,'m').length;perGran=ms>18?'q':'m';}
+    const list=perData(R,ch,perGran);if(!list.length)return '';
+    const kwOpts=['pos','neg'].map(pol=>((R.agg||{})[pol]||[]).map(x=>`<option value="${pol}:${esc(x.keyword)}"${perMetric===pol+':'+x.keyword?' selected':''}>${pol==='pos'?'긍정':'부정'} · ${esc(x.keyword)}</option>`).join('')).join('');
+    const gb=(v,l)=>`<button class="pchip${perGran===v?' on':''}" data-pg="${v}">${l}</button>`;
+    const kwCol=perMetric!=='sent';
+    let t=`<table class="agg per-tbl"><thead><tr><th>기간</th><th class="n" style="width:64px;">리뷰</th><th class="n" style="width:70px;">평균 별점</th><th class="n" style="width:64px;">긍정</th><th class="n" style="width:64px;">부정</th><th class="n" style="width:64px;">미분류</th>${kwCol?'<th class="n" style="width:90px;">선택 키워드</th>':''}</tr></thead><tbody>`;
+    list.slice().reverse().forEach(b=>{const pc=v=>(v/b.n*100).toFixed(1)+'%';t+=`<tr${b.n<10?' class="per-few"':''}><td>${b.k}</td><td class="n">${b.n.toLocaleString('ko-KR')}</td><td class="n">${b.rn?'★'+(b.rs/b.rn).toFixed(1):'-'}</td><td class="n">${pc(b.p)}</td><td class="n">${pc(b.ng)}</td><td class="n">${pc(b.none)}</td>${kwCol?`<td class="n"><b>${pc(b.kw)}</b></td>`:''}</tr>`;});
+    t+='</tbody></table>';
+    return `<div class="mt12 per-box" id="per-box"><div class="per-head"><b>기간별 통계</b><span class="per-gran">${gb('m','월별')}${gb('q','분기별')}${gb('y','연도별')}</span><select id="per-metric"><option value="sent"${perMetric==='sent'?' selected':''}>긍정·부정 언급률</option>${kwOpts}</select></div>${perChart(list)}<details class="per-det"${list.length<=12?' open':''}><summary>기간별 표 (${list.length}개 기간)</summary>${t}</details></div>`;
+  }
+  function bindPeriod(R,ch){const box=$('per-box');if(!box)return;
+    box.querySelectorAll('[data-pg]').forEach(b=>b.addEventListener('click',()=>{perGran=b.dataset.pg;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);}));
+    const sel=$('per-metric');if(sel)sel.addEventListener('change',()=>{perMetric=sel.value;box.outerHTML=periodHTML(R,ch);bindPeriod(R,ch);});}
   function renderReport(R,filterCh){
     const cb=(filterCh&&R.chanBreak&&R.chanBreak[filterCh])?R.chanBreak[filterCh]:null;
     const posArr=cb?cb.pos:R.agg.pos, negArr=cb?cb.neg:R.agg.neg;
@@ -367,6 +406,7 @@
     if(!filterCh&&curRaw)html+='<div class="mt8"><button class="btn btn-sm" id="btn-rawdata">📋 원본 리뷰 보기</button></div>';
     if(!filterCh)html+=insightHTML(R);
     html+='<div class="mt12">'+sect(posArr,'pos','긍정')+'</div><div class="mt12">'+sect(negArr,'neg','부정')+'</div>';
+    html+=periodHTML(R,filterCh||null);
     if(!filterCh){
       const chs=Object.keys(R.chanBreak||{});
       if(chs.length){
@@ -384,6 +424,7 @@
     document.querySelectorAll('#report .kwlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openKwReviews(a.dataset.pol,a.dataset.kw);}));
     document.querySelectorAll('#report .chlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();renderReport(R,a.dataset.ch);}));
     const ba=$('back-all');if(ba)ba.addEventListener('click',e=>{e.preventDefault();renderReport(R);});
+    bindPeriod(R,filterCh||null);
     document.querySelectorAll('#report .ins-click').forEach(a=>a.addEventListener('click',()=>openInsightReviews(R,a.dataset.sec,+a.dataset.i)));
     document.querySelectorAll('#report .sentlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openSentReviews(R,a.dataset.s,filterCh||null);}));
     const ibt=$('btn-insight');if(ibt&&typeof genInsights==='function')ibt.addEventListener('click',()=>genInsights(R));
@@ -471,7 +512,7 @@
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.27.6';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.28.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
