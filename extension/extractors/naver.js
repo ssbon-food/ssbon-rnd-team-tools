@@ -1,5 +1,6 @@
 // 네이버 스마트스토어·브랜드스토어 리뷰 추출 (북마클릿 NaverV2와 같은 방식)
 // 1순위: 페이지 HTML에서 상품 번호를 찾아 바로 요청 / 2순위: 리뷰 탭을 열어 페이지가 보내는 요청 형식을 캡처
+// ※ 페이지가 처음 열릴 때 보내는 '리뷰 요약'용 요청(1페이지뿐)을 잡지 않도록, 후킹은 2순위에서만 설치해요.
 window.__ssbonExtract = async (opts) => {
   const U = window.__ssbonUtil;
   if (!/naver\.com/.test(location.hostname) || !/\/products\//.test(location.pathname))
@@ -12,38 +13,11 @@ window.__ssbonExtract = async (opts) => {
   const sortType = opts.sort === 'best' ? 'REVIEW_RANKING' : 'REVIEW_CREATE_DATE_DESC';
   const since = sortType === 'REVIEW_CREATE_DATE_DESC' ? opts.since || '' : '';
   const sleep = U.sleep;
-
-  // naver-hook.js가 없을 때를 대비해 여기서도 후킹
-  if (!window.__nvHooked) {
-    window.__nvHooked = true;
-    const hit = (u, b, hd) => {
-      if (u && u.includes('query-pages') && b) {
-        try { const p = JSON.parse(b); if (p.originProductNos || p.originProductNo) window.__nvCap = { url: u, payload: p, headers: hd || null }; } catch (e) {}
-      }
-    };
-    const of = window.fetch;
-    window.fetch = function (...a) {
-      const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
-      if (a[1] && a[1].body) {
-        let hd = null;
-        try { const H = a[1].headers; if (H) { hd = {}; if (H.forEach && typeof H.get === 'function') H.forEach((v, k) => { hd[k] = v; }); else Object.assign(hd, H); } } catch (e) {}
-        hit(u, a[1].body, hd);
-      }
-      return of.apply(this, a);
-    };
-    const ox = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.open = function (m, u) { this._u = u; return ox.apply(this, arguments); };
-    XMLHttpRequest.prototype.send = function (b) { if (b) hit(this._u || '', b); return os.apply(this, arguments); };
-  }
-
   const isBrandStore = location.hostname.includes('brand.naver.com');
-  const CACHE_KEY = '__nvCap_' + location.pathname;
-  if (!window.__nvCap) {
-    try { const c = sessionStorage.getItem(CACHE_KEY); if (c) window.__nvCap = JSON.parse(c); } catch (e) {}
-  }
+  let cap = null;
 
   // ===== 1순위: HTML에서 상품 번호 찾기 =====
-  if (!window.__nvCap && !isBrandStore) {
+  if (!isBrandStore) {
     U.report('상품 정보 확인 중...', 0, 0);
     const H = document.documentElement.innerHTML;
     let mNo = null, pNo = null;
@@ -65,14 +39,36 @@ window.__ssbonExtract = async (opts) => {
         if (vr.ok) {
           const vt = await vr.text();
           const vj = vt ? JSON.parse(vt) : null;
-          if (vj && vj.contents && vj.contents.length) window.__nvCap = { url: location.origin + base, payload, headers: null };
+          if (vj && vj.contents && vj.contents.length) cap = { url: location.origin + base, payload, headers: null };
         }
       } catch (e) {}
     }
   }
 
   // ===== 2순위: 리뷰 탭을 열어 요청 캡처 =====
-  if (!window.__nvCap) {
+  if (!cap) {
+    if (!window.__nvHooked) {
+      window.__nvHooked = true;
+      const hit = (u, b, hd) => {
+        if (u && u.includes('query-pages') && b) {
+          try { const p = JSON.parse(b); if (p.originProductNos || p.originProductNo) window.__nvCap = { url: u, payload: p, headers: hd || null }; } catch (e) {}
+        }
+      };
+      const of = window.fetch;
+      window.fetch = function (...a) {
+        const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+        if (a[1] && a[1].body) {
+          let hd = null;
+          try { const Hh = a[1].headers; if (Hh) { hd = {}; if (Hh.forEach && typeof Hh.get === 'function') Hh.forEach((v, k) => { hd[k] = v; }); else Object.assign(hd, Hh); } } catch (e) {}
+          hit(u, a[1].body, hd);
+        }
+        return of.apply(this, a);
+      };
+      const ox = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (m, u) { this._u = u; return ox.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function (b) { if (b) hit(this._u || '', b); return os.apply(this, arguments); };
+    }
+    window.__nvCap = null;
     U.needFocus(); // 리뷰 영역이 실제로 그려지도록 탭을 잠깐 앞으로
     await sleep(800);
     const clickable = () => [...document.querySelectorAll('a,button,[role="tab"],li[class*="tab"],div[class*="tab"] a,div[class*="tab"] button')];
@@ -103,13 +99,13 @@ window.__ssbonExtract = async (opts) => {
       await sleep(600);
       waited += 600;
     }
+    cap = window.__nvCap;
   }
-  if (!window.__nvCap) throw new Error('네이버 리뷰 요청을 찾지 못했어요. 판매페이지를 직접 열어 리뷰가 보이는지 확인한 뒤 다시 시도해 주세요.');
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(window.__nvCap)); } catch (e) {}
+  if (!cap) throw new Error('네이버 리뷰 요청을 찾지 못했어요. 판매페이지를 직접 열어 리뷰가 보이는지 확인한 뒤 다시 시도해 주세요.');
 
-  const capUrl = window.__nvCap.url.startsWith('http') ? window.__nvCap.url : location.origin + window.__nvCap.url;
-  const capPayload = window.__nvCap.payload;
-  const capHeaders = window.__nvCap.headers || {};
+  const capUrl = cap.url.startsWith('http') ? cap.url : location.origin + cap.url;
+  const capPayload = cap.payload;
+  const capHeaders = cap.headers || {};
   let clientVer = capHeaders['x-client-version'] || capHeaders['X-Client-Version'] || null;
   if (!clientVer) { const vm = document.documentElement.innerHTML.match(/20[2-9]\d{11}/); if (vm) clientVer = vm[0]; }
 
@@ -162,16 +158,17 @@ window.__ssbonExtract = async (opts) => {
   const first = await callPage(1);
   if (!first || !first.contents) throw new Error('네이버 리뷰를 불러오지 못했어요.');
   push(first.contents);
-  const totalPages = first.totalPages || 1;
-  const maxPage = target > 0 ? Math.min(totalPages, Math.ceil(target / 20)) : totalPages;
-  U.report('1페이지 · 누적 ' + all.length + '건', U.pct(all.length, target, 1, totalPages), all.length);
+  const totalPages = first.totalPages || 0; // 없으면 빈 페이지·마지막 페이지가 나올 때까지
+  const maxPage = target > 0 ? Math.ceil(target / 20) : totalPages || 2000;
+  const tp = totalPages || 100;
+  U.report('1페이지 · 누적 ' + all.length + '건', U.pct(all.length, target, 1, tp), all.length);
   if (!reachedOld && !(target > 0 && all.length >= target) && first.last !== true) {
     for (let i = 2; i <= maxPage; i++) {
       await sleep(500);
       const d = await callPage(i);
       if (!d || !d.contents || !d.contents.length) break;
       push(d.contents);
-      U.report(i + '페이지 · 누적 ' + all.length + '건', U.pct(all.length, target, i, totalPages), all.length);
+      U.report(i + '페이지 · 누적 ' + all.length + '건' + (totalPages ? ' / ' + totalPages + '페이지' : ''), U.pct(all.length, target, i, tp), all.length);
       if (reachedOld || (target > 0 && all.length >= target) || d.last === true) break;
     }
   }
