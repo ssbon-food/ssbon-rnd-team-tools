@@ -416,6 +416,7 @@ window.__ssbonExtract = async (opts) => {
       all.push({
         date,
         rating: it.reviewScore == null ? '' : String(it.reviewScore),
+        rid: String(it.id != null ? it.id : it.reviewId != null ? it.reviewId : it.contentsReviewId != null ? it.contentsReviewId : ''), // 채널의 리뷰 고유 번호(같은 리뷰 판별용)
         author: it.maskedWriterId || it.writerId || '익명',
         option: it.productOptionContent || '',
         title: '',

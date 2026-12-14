@@ -49,12 +49,13 @@ window.__ssbonExtract = async (opts) => {
       if (target > 0 && all.length >= target) break;
       const date = U.ymd(it.createdAt);
       if (since && date && date < since) { reachedOld = true; break; }
-      const key = [date, it.displayName || '익명', String(it.content || '').slice(0, 60)].join('|');
+      const key = (it.reviewId != null ? 'id:' + it.reviewId : it.id != null ? 'id:' + it.id : '') || [date, it.displayName || '익명', String(it.content || '').slice(0, 60)].join('|');
       if (seen.has(key)) continue;
       seen.add(key);
       all.push({
         date,
         rating: it.rating == null ? '' : String(it.rating),
+        rid: String(it.id != null ? it.id : it.reviewId != null ? it.reviewId : it.contentsReviewId != null ? it.contentsReviewId : ''), // 채널의 리뷰 고유 번호(같은 리뷰 판별용)
         author: it.displayName || '익명',
         option: it.itemName || '',
         title: String(it.title || '').replace(/[<>]/g, ''),
@@ -67,6 +68,5 @@ window.__ssbonExtract = async (opts) => {
     if (reachedOld || added === 0 || (target > 0 && all.length >= target)) break;
     await U.sleep(400 + Math.random() * 300);
   }
-  all = U.dedupe(all);
   return { productName, rows: all };
 };
