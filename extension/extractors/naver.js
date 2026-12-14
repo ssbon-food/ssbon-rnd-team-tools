@@ -14,11 +14,51 @@ window.__ssbonExtract = async (opts) => {
   const since = sortType === 'REVIEW_CREATE_DATE_DESC' ? opts.since || '' : '';
   const sleep = U.sleep;
   const isBrandStore = location.hostname.includes('brand.naver.com');
-  let cap = null;
+  const diag = []; // 실패할 때 원인을 보여주기 위한 기록
 
-  // ===== 1순위: HTML에서 상품 번호 찾기 =====
-  if (!isBrandStore) {
-    U.report('상품 정보 확인 중...', 0, 0);
+  // 후보 요청 형식으로 한 페이지를 불러와요
+  const makeCaller = (c) => {
+    const url = c.url.startsWith('http') ? c.url : location.origin + c.url;
+    const capHeaders = c.headers || {};
+    let clientVer = capHeaders['x-client-version'] || capHeaders['X-Client-Version'] || null;
+    if (!clientVer) { const vm = document.documentElement.innerHTML.match(/20[2-9]\d{11}/); if (vm) clientVer = vm[0]; }
+    return async (page) => {
+      const body = Object.assign({}, c.payload, { page, pageSize: 20, reviewSearchSortType: sortType });
+      const hd = Object.assign({ accept: 'application/json, text/plain, */*', 'content-type': 'application/json' }, capHeaders);
+      if (clientVer) hd['x-client-version'] = clientVer;
+      for (let retries = 0; retries < 5; retries++) {
+        let r;
+        try { r = await fetch(url, { method: 'POST', headers: hd, credentials: 'include', body: JSON.stringify(body) }); }
+        catch (e) { diag.push(url.replace(location.origin, '') + ' 연결 실패'); return null; }
+        if (r.status === 429) {
+          const w = 5 + retries * 5;
+          U.report('요청 제한 — ' + w + '초 기다리는 중 (' + (retries + 1) + '/5)', null, null);
+          await sleep(w * 1000);
+          continue;
+        }
+        if (!r.ok || r.status === 204) { if (page === 1) diag.push(url.replace(location.origin, '') + ' HTTP ' + r.status); return null; }
+        const txt = await r.text();
+        if (!txt) return null;
+        try { return JSON.parse(txt); } catch (e) { return null; }
+      }
+      return null;
+    };
+  };
+  // 후보를 차례로 시험해 첫 페이지가 정상으로 오는 것을 써요
+  let callPage = null, first = null;
+  const tryCands = async (cands) => {
+    for (const c of cands) {
+      const call = makeCaller(c);
+      const j = await call(1);
+      if (j && Array.isArray(j.contents)) { callPage = call; first = j; return true; }
+      if (j && !Array.isArray(j.contents)) diag.push(c.url.replace(location.origin, '') + ' 응답 형식 다름');
+    }
+    return false;
+  };
+
+  // ===== 1순위: HTML에서 상품 번호 찾기 (스마트스토어·브랜드스토어 모두) =====
+  U.report('상품 정보 확인 중...', 0, 0);
+  {
     const H = document.documentElement.innerHTML;
     let mNo = null, pNo = null;
     const mk = H.match(/"payReferenceKey"\s*:\s*"?(\d+)"?/);
@@ -27,31 +67,23 @@ window.__ssbonExtract = async (opts) => {
     if (!pm) pm = H.match(/"sellerImmediateDiscountPolicyNo"\s*:\s*"SE_(\d+)"/);
     if (pm) pNo = pm[1];
     if (mNo && pNo) {
-      const base = '/i/v1/contents/reviews/query-pages';
       const payload = { checkoutMerchantNo: Number(mNo), originProductNo: Number(pNo), page: 1, pageSize: 20, reviewSearchSortType: 'REVIEW_RANKING' };
-      try {
-        const vr = await fetch(location.origin + base, {
-          method: 'POST',
-          headers: { accept: 'application/json, text/plain, */*', 'content-type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify(payload),
-        });
-        if (vr.ok) {
-          const vt = await vr.text();
-          const vj = vt ? JSON.parse(vt) : null;
-          if (vj && vj.contents && vj.contents.length) cap = { url: location.origin + base, payload, headers: null };
-        }
-      } catch (e) {}
-    }
+      const bases = isBrandStore ? ['/n/v1/contents/reviews/query-pages', '/i/v1/contents/reviews/query-pages'] : ['/i/v1/contents/reviews/query-pages', '/n/v1/contents/reviews/query-pages'];
+      await tryCands(bases.map((b) => ({ url: location.origin + b, payload, headers: null })));
+    } else diag.push('HTML에서 상품 번호를 못 찾음');
   }
 
-  // ===== 2순위: 리뷰 탭을 열어 요청 캡처 =====
-  if (!cap) {
+  // ===== 2순위: 리뷰 탭을 열어 페이지가 보내는 요청을 모두 잡아 시험 =====
+  if (!callPage) {
+    window.__nvCaps = [];
     if (!window.__nvHooked) {
       window.__nvHooked = true;
       const hit = (u, b, hd) => {
         if (u && u.includes('query-pages') && b) {
-          try { const p = JSON.parse(b); if (p.originProductNos || p.originProductNo) window.__nvCap = { url: u, payload: p, headers: hd || null }; } catch (e) {}
+          try {
+            const p = JSON.parse(b);
+            if (p.originProductNos || p.originProductNo) { const c = { url: u, payload: p, headers: hd || null }; window.__nvCap = c; (window.__nvCaps = window.__nvCaps || []).push(c); }
+          } catch (e) {}
         }
       };
       const of = window.fetch;
@@ -64,18 +96,15 @@ window.__ssbonExtract = async (opts) => {
         }
         return of.apply(this, a);
       };
-      const ox = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (m, u) { this._u = u; return ox.apply(this, arguments); };
-      XMLHttpRequest.prototype.send = function (b) { if (b) hit(this._u || '', b); return os.apply(this, arguments); };
+      const ox = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send, oh = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.open = function (m, u) { this._u = u; this._h = {}; return ox.apply(this, arguments); };
+      XMLHttpRequest.prototype.setRequestHeader = function (k, v) { try { (this._h = this._h || {})[k] = v; } catch (e) {} return oh.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function (b) { if (b) hit(this._u || '', b, this._h || null); return os.apply(this, arguments); };
     }
-    window.__nvCap = null;
     U.needFocus(); // 리뷰 영역이 실제로 그려지도록 탭을 잠깐 앞으로
     await sleep(800);
     const clickable = () => [...document.querySelectorAll('a,button,[role="tab"],li[class*="tab"],div[class*="tab"] a,div[class*="tab"] button')];
-    const isSafeTab = (e) => {
-      const h = e.getAttribute('href') || '';
-      return !h || h.startsWith('#') || h.startsWith('javascript:');
-    };
+    const isSafeTab = (e) => { const h = e.getAttribute('href') || ''; return !h || h.startsWith('#') || h.startsWith('javascript:'); };
     const findReviewTab = () => {
       const els = clickable().filter(isSafeTab);
       let hit = els.find((e) => (e.getAttribute('href') || '').toUpperCase().includes('#REVIEW'));
@@ -87,8 +116,15 @@ window.__ssbonExtract = async (opts) => {
     const rTab = findReviewTab();
     if (rTab) rTab.click(); else location.hash = '#REVIEW';
     await sleep(1500);
-    let waited = 0, dir = 1, pos = 0;
-    while (!window.__nvCap && waited < 25000) {
+    let waited = 0, dir = 1, pos = 0, tested = 0;
+    while (!callPage && waited < 30000) {
+      const caps = window.__nvCaps || [];
+      if (caps.length > tested) {
+        // 목록용 요청(.../reviews/query-pages)을 먼저 시험
+        const fresh = caps.slice(tested); tested = caps.length;
+        fresh.sort((a, b) => (/\/reviews\/query-pages(\?|$)/.test(b.url) ? 1 : 0) - (/\/reviews\/query-pages(\?|$)/.test(a.url) ? 1 : 0));
+        if (await tryCands(fresh)) break;
+      }
       const h = document.body.scrollHeight;
       pos += dir * Math.round(h / 10);
       if (pos >= h - window.innerHeight) { pos = h - window.innerHeight; dir = -1; }
@@ -99,35 +135,10 @@ window.__ssbonExtract = async (opts) => {
       await sleep(600);
       waited += 600;
     }
-    cap = window.__nvCap;
+    if (!callPage && !(window.__nvCaps || []).length) diag.push('리뷰 탭에서 요청을 못 잡음');
   }
-  if (!cap) throw new Error('네이버 리뷰 요청을 찾지 못했어요. 판매페이지를 직접 열어 리뷰가 보이는지 확인한 뒤 다시 시도해 주세요.');
+  if (!callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
 
-  const capUrl = cap.url.startsWith('http') ? cap.url : location.origin + cap.url;
-  const capPayload = cap.payload;
-  const capHeaders = cap.headers || {};
-  let clientVer = capHeaders['x-client-version'] || capHeaders['X-Client-Version'] || null;
-  if (!clientVer) { const vm = document.documentElement.innerHTML.match(/20[2-9]\d{11}/); if (vm) clientVer = vm[0]; }
-
-  const callPage = async (page) => {
-    const body = Object.assign({}, capPayload, { page, pageSize: 20, reviewSearchSortType: sortType });
-    const hd = Object.assign({ accept: 'application/json, text/plain, */*', 'content-type': 'application/json' }, capHeaders);
-    if (clientVer) hd['x-client-version'] = clientVer;
-    for (let retries = 0; retries < 5; retries++) {
-      const r = await fetch(capUrl, { method: 'POST', headers: hd, credentials: 'include', body: JSON.stringify(body) });
-      if (r.status === 429) {
-        const w = 5 + retries * 5;
-        U.report('요청 제한 — ' + w + '초 기다리는 중 (' + (retries + 1) + '/5)', null, null);
-        await sleep(w * 1000);
-        continue;
-      }
-      if (!r.ok || r.status === 204) return null;
-      const txt = await r.text();
-      if (!txt) return null;
-      try { return JSON.parse(txt); } catch (e) { return null; }
-    }
-    return null;
-  };
   const buildNote = (it) => {
     const tags = [];
     if (it.reviewType === 'AFTER_USE') tags.push('한달사용');
@@ -155,8 +166,6 @@ window.__ssbonExtract = async (opts) => {
       });
     }
   };
-  const first = await callPage(1);
-  if (!first || !first.contents) throw new Error('네이버 리뷰를 불러오지 못했어요.');
   push(first.contents);
   const totalPages = first.totalPages || 0; // 없으면 빈 페이지·마지막 페이지가 나올 때까지
   const maxPage = target > 0 ? Math.ceil(target / 20) : totalPages || 2000;
