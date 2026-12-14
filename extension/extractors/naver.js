@@ -187,15 +187,17 @@ window.__ssbonExtract = async (opts) => {
   // ===== 화면 방식: '리뷰 전체보기' 창을 실제로 스크롤하며 페이지가 받아오는 응답을 모아요 =====
   // (요청을 직접 흉내 내지 않아 네이버가 막지 않아요. 사람이 보는 속도로 천천히 진행)
   const uiCollect = async () => {
-    const pages = new Map(); let lastAt = 0, isLast = false, totalPg = 0, totalEl = 0, curSort = '';
+    const bySort = {}; let useSort = sortType, curSort = '';
+    const st = (k) => (bySort[k] = bySort[k] || { pages: new Map(), isLast: false, totalPg: 0, totalEl: 0 });
     const onResp = (pl, j) => {
       if (!pl || !j || !Array.isArray(j.contents) || !(pl.originProductNo || pl.originProductNos)) return;
       if (j.totalPages == null && j.totalElements == null) return; // 미리보기는 제외
       curSort = pl.reviewSearchSortType || '';
-      if (curSort !== sortType) return;
-      pages.set(pl.page || 1, j.contents); lastAt = Date.now();
-      if (j.last === true) isLast = true; totalPg = j.totalPages || totalPg; totalEl = j.totalElements || totalEl;
+      const S = st(curSort);
+      S.pages.set(pl.page || 1, j.contents);
+      if (j.last === true) S.isLast = true; S.totalPg = j.totalPages || S.totalPg; S.totalEl = j.totalElements || S.totalEl;
     };
+    const P = () => st(useSort);
     if (!window.__nvRespHooked) {
       window.__nvRespHooked = true;
       const of2 = window.fetch;
@@ -241,34 +243,47 @@ window.__ssbonExtract = async (opts) => {
     if (!opened) { diag.push('리뷰 전체보기 버튼을 못 찾음'); return null; }
     const waitResp = async (ms, cond) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(250); } return cond(); };
     await sleep(1500);
-    // 정렬 맞추기 (최신순/랭킹순)
-    if (!pages.size) {
-      const want = sortType === 'REVIEW_CREATE_DATE_DESC' ? /^최신순$/ : /^(랭킹순|추천순|리뷰\s*랭킹순)$/;
-      const sb = byText(want); const el = sb[sb.length - 1];
-      if (el) { el.click(); U.report((sortType === 'REVIEW_CREATE_DATE_DESC' ? '최신순' : '랭킹순') + '으로 바꾸는 중...', 0, 0); }
-      await waitResp(10000, () => pages.size > 0);
+    // 정렬 맞추기 (최신순/랭킹순) — 드롭다운이면 먼저 열고, 실제 마우스처럼 눌러요
+    const press = (el) => {
+      const t = el.closest('button,a,li,label,[role="option"],[role="button"],[role="tab"],[role="radio"]') || el;
+      try { t.scrollIntoView({ block: 'center' }); } catch (e) {}
+      for (const tp of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) t.dispatchEvent(new MouseEvent(tp, { bubbles: true, cancelable: true, view: window }));
+    };
+    const SORT_ANY = /^(랭킹순|추천순|최신순|평점\s*높은\s*순|평점\s*낮은\s*순|리뷰\s*랭킹순)\s*[▼▾⌄∨]?$/;
+    const want = sortType === 'REVIEW_CREATE_DATE_DESC' ? /^최신순$/ : /^(랭킹순|추천순|리뷰\s*랭킹순)$/;
+    await waitResp(8000, () => curSort !== '');
+    for (let t = 0; t < 3 && !st(sortType).pages.size; t++) {
+      if (curSort === sortType && st(sortType).pages.size) break;
+      let el = byText(want).pop();
+      if (!el || t > 0) { const cur = byText(SORT_ANY).pop(); if (cur) { press(cur); await sleep(600); } el = byText(want).pop(); }
+      if (el) { press(el); U.report((sortType === 'REVIEW_CREATE_DATE_DESC' ? '최신순' : '랭킹순') + '으로 바꾸는 중...', 0, 0); }
+      await waitResp(5000, () => st(sortType).pages.size > 0);
     }
-    if (!pages.size) { diag.push('리뷰 전체보기 응답을 못 받음' + (curSort ? ' (정렬 ' + curSort + ')' : '')); return null; }
+    if (!st(sortType).pages.size) {
+      // 정렬을 못 바꿨어도 '전체' 가져오기라면 지금 정렬로 끝까지 모으면 돼요
+      if (!since && !(target > 0) && curSort && st(curSort).pages.size) { useSort = curSort; diag.push('정렬 변경 실패 — ' + curSort + ' 순서로 수집'); }
+      else { diag.push('정렬을 바꾸지 못함 (지금 ' + (curSort || '없음') + ', 정렬 버튼 후보: ' + byText(SORT_ANY).map((e) => e.tagName + ':' + e.textContent.trim()).slice(0, 4).join(', ') + ')'); return null; }
+    }
     // 스크롤할 영역 찾기 (리뷰 목록이 들어 있는, 스크롤되는 가장 큰 영역)
     const scroller = () => {
       const c = [...document.querySelectorAll('div,section,ul')].filter((e) => visible(e) && e.scrollHeight > e.clientHeight + 80 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
       c.sort((a, b) => b.clientHeight * b.scrollHeight - a.clientHeight * a.scrollHeight);
       return c[0] || document.scrollingElement;
     };
-    const count = () => [...pages.values()].reduce((a, c) => a + c.length, 0);
-    const oldest = () => { const ks = [...pages.keys()].sort((a, b) => b - a); const c = pages.get(ks[0]) || []; return c.length ? U.ymd(c[c.length - 1].createDate) : ''; };
+    const count = () => [...P().pages.values()].reduce((a, c) => a + c.length, 0);
+    const oldest = () => { const ks = [...P().pages.keys()].sort((a, b) => b - a); const c = P().pages.get(ks[0]) || []; return c.length ? U.ymd(c[c.length - 1].createDate) : ''; };
     let stall = 0, warning = '';
-    while (!isLast && stall < 5) {
+    while (!P().isLast && stall < 5) {
       if (target > 0 && count() >= target) break;
       if (since && oldest() && oldest() < since) break;
-      const before = pages.size;
+      const before = P().pages.size;
       const sc = scroller();
       sc.scrollTop = sc.scrollHeight; sc.dispatchEvent(new Event('scroll'));
       if (sc === document.scrollingElement) window.scrollTo(0, document.body.scrollHeight);
-      const got = await waitResp(8000, () => pages.size > before);
+      const got = await waitResp(8000, () => P().pages.size > before);
       if (got) {
         stall = 0;
-        U.report(pages.size + '페이지 · 누적 ' + count() + '건' + (totalPg ? ' / ' + totalPg + '페이지' : ''), totalPg ? Math.round(pages.size / totalPg * 100) : null, count());
+        U.report(P().pages.size + '페이지 · 누적 ' + count() + '건' + (P().totalPg ? ' / ' + P().totalPg + '페이지' : ''), P().totalPg ? Math.round(P().pages.size / P().totalPg * 100) : null, count());
         await sleep(1500 + Math.random() * 1000); // 사람이 읽는 속도로
       } else {
         stall++;
@@ -276,8 +291,9 @@ window.__ssbonExtract = async (opts) => {
         U.report('다음 리뷰 기다리는 중... (' + stall + '/5)', null, null);
       }
     }
-    if (!isLast && stall >= 5 && !(target > 0 && count() >= target)) warning = pages.size + '페이지에서 더 불러오지 못했어요. 전체 ' + (totalEl ? totalEl.toLocaleString('ko-KR') + '건 중 ' : '') + count() + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
-    const items = [...pages.keys()].sort((a, b) => a - b).flatMap((k) => pages.get(k));
+    if (!P().isLast && stall >= 5 && !(target > 0 && count() >= target)) warning = P().pages.size + '페이지에서 더 불러오지 못했어요. 전체 ' + (P().totalEl ? P().totalEl.toLocaleString('ko-KR') + '건 중 ' : '') + count() + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
+    const items = [...P().pages.keys()].sort((a, b) => a - b).flatMap((k) => P().pages.get(k));
+    if (useSort !== sortType && warning === '') warning = '정렬을 바꾸지 못해 기본 정렬로 모았어요 (리뷰는 전부 같아요).';
     return { items, warning };
   };
 

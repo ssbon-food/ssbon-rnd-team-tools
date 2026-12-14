@@ -1,17 +1,19 @@
 {
   "manifest_version": 3,
   "name": "순수본 리뷰 수집기",
-  "version": "1.0.7",
+  "version": "1.1.0",
   "description": "연구개발팀 업무도구의 리뷰 수집함에서 판매페이지 주소로 리뷰를 가져와요.",
   "permissions": [
-    "scripting"
+    "scripting",
+    "userScripts"
   ],
   "host_permissions": [
     "https://www.kurly.com/*",
     "https://api.kurly.com/*",
     "https://www.coupang.com/*",
     "https://smartstore.naver.com/*",
-    "https://brand.naver.com/*"
+    "https://brand.naver.com/*",
+    "https://ssbon-food.github.io/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -35,5 +37,6 @@
     "16": "icons/16.png",
     "48": "icons/48.png",
     "128": "icons/128.png"
-  }
+  },
+  "minimum_chrome_version": "120"
 }

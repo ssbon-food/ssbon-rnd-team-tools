@@ -208,6 +208,16 @@
   <div class="modal-body"><div id="ana-list"></div>
   <div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn btn-primary btn-sm" id="ana-go">분석하기</button></div></div></div></div>
 <div id="job" class="job"><div class="job-h"><b id="job-title">리뷰 가져오기</b><button class="btn btn-sm" id="job-x">취소</button></div><div class="job-t" id="job-text"></div><div class="job-bar"><i id="job-bar"></i></div></div>
+<div class="modal-bg" id="auto-bg"><div class="modal" style="max-width:540px;"><div class="modal-head"><h3>자동 업데이트 켜기 (한 번만)</h3><button class="btn btn-sm" onclick="document.getElementById('auto-bg').classList.remove('show')">닫기</button></div>
+  <div class="modal-body ext-help"><p class="hint">켜 두면 리뷰 추출 방식이 바뀌어도 zip을 다시 받을 필요 없이 <b>최신 코드로 자동 실행</b>돼요.</p>
+    <ol>
+      <li>Chrome 주소창에 <code>chrome://extensions</code>를 입력하고 Enter를 눌러요.</li>
+      <li><b>순수본 리뷰 수집기</b> 카드의 <b>[세부정보]</b> 버튼을 눌러요.</li>
+      <li>아래로 내려 <b>'사용자 스크립트 허용'</b>(영문: Allow User Scripts) 스위치를 켜요.</li>
+      <li>이 페이지로 돌아오면 주소 입력칸 아래에 <b>“자동 업데이트 켜짐”</b>이 보여요.</li>
+    </ol>
+    <p class="hint">스위치가 안 보이면 Chrome이 오래된 버전이에요. 그때는 오른쪽 위 <b>[개발자 모드]</b>만 켜져 있으면 자동으로 켜져요.</p>
+  </div></div></div>
 <div class="modal-bg" id="ext-bg"><div class="modal" style="max-width:560px;"><div class="modal-head"><h3 id="ext-title">리뷰 수집기 설치하기</h3><button class="btn btn-sm" id="ext-close">닫기</button></div>
   <div class="modal-body ext-help">
     <p class="hint" id="ext-why">판매페이지 주소로 리뷰를 가져오려면 Chrome에 <b>순수본 리뷰 수집기</b>를 한 번 설치해야 해요. 리뷰를 직접 가져오는 사람만 설치하면 돼요.</p>
@@ -404,8 +414,9 @@
   function renderExt(){const v=extVer(),e=$('u-ext');
     if(!v)e.innerHTML='<span class="warn">리뷰 수집기 확장 프로그램이 필요해요</span> · <a data-exthelp>설치 방법</a>';
     else if(EXT_LATEST&&vcmp(v,EXT_LATEST)<0)e.innerHTML='<span class="warn">리뷰 수집기 v'+esc(v)+' → 새 버전 v'+esc(EXT_LATEST)+'</span> · <a data-exthelp="upd">업데이트 방법</a>';
-    else e.innerHTML='<span class="ok">✓ 리뷰 수집기 v'+esc(v)+' 연결됨</span> · 컬리 · 쿠팡 · 네이버(스마트스토어·브랜드스토어)';
-    e.querySelectorAll('[data-exthelp]').forEach(a=>a.addEventListener('click',()=>openExtHelp(a.dataset.exthelp==='upd')));}
+    else{const au=document.documentElement.dataset.ssbonAuto;e.innerHTML='<span class="ok">✓ 리뷰 수집기 v'+esc(v)+' 연결됨</span> · '+(au==='1'?'<span class="ok">자동 업데이트 켜짐</span>':au==='0'?'<span class="warn">자동 업데이트 꺼짐</span> · <a data-autohelp>켜는 방법</a>':'')+' · 컬리 · 쿠팡 · 네이버';}
+    e.querySelectorAll('[data-exthelp]').forEach(a=>a.addEventListener('click',()=>openExtHelp(a.dataset.exthelp==='upd')));
+    e.querySelectorAll('[data-autohelp]').forEach(a=>a.addEventListener('click',()=>$('auto-bg').classList.add('show')));}
   function openExtHelp(upd){$('ext-title').textContent=upd?'리뷰 수집기 업데이트하기':'리뷰 수집기 설치하기';$('ext-why').style.display=upd?'none':'';$('ext-bg').classList.add('show');}
   $('ext-close').addEventListener('click',()=>$('ext-bg').classList.remove('show'));$('ext-bg').addEventListener('click',e=>{if(e.target.id==='ext-bg')$('ext-bg').classList.remove('show');});
   fetch('extension/manifest.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{EXT_LATEST=m.version||'';renderExt();}).catch(()=>{});
@@ -449,7 +460,7 @@
       finishOne(true,(added?('새 리뷰 '+nf(added)+'건을 저장했어요'+(dup?' · 이미 있던 '+nf(dup)+'건 제외':'')):(d.rows.length?'새 리뷰가 없어요 (모두 이미 있던 리뷰)':'새 리뷰가 없어요'))+(d.warning?'\n⚠️ '+d.warning:''),added);
     }catch(e){const m=e.message||String(e);finishOne(false,'저장 실패: '+m+(/ssbon_collect_reviews|function/i.test(m)?' (관리자: db/review_collect.sql 실행 필요)':''),0);}}
   window.addEventListener('message',e=>{if(e.source!==window||!e.data||e.data.__ssbonExt!==1)return;const d=e.data;
-    if(d.type==='ready'){renderExt();return;}
+    if(d.type==='ready'){if(d.auto!=null)document.documentElement.dataset.ssbonAuto=d.auto?'1':'0';renderExt();return;}
     if(!JOB||d.reqId!==JOB.reqId)return;
     if(d.type==='progress'){jobShow(null,d.text||'',d.pct==null?undefined:d.pct);}
     else if(d.type==='done'){saveRows(d);}
@@ -458,7 +469,7 @@
   async function pageInit(){loadAll();renderExt();}
 </script>
 <script>
-(function(){var BUILD='1.34.6';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.35.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
