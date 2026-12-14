@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>리뷰 수집함 · 연구개발팀 업무도구</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+    :root{--bg:#f2f4f6;--panel:#fff;--ink:#191f28;--muted:#6b7684;--line:#e5e8eb;--accent:#3182f6;--accent-soft:#e8f3ff;--warn:#f04452;--good:#3182f6;--good-bg:#e8f3ff;--bad:#f04452;--bad-bg:#ffeeee;--radius:12px;--shadow:0 1px 2px rgba(20,40,30,.05),0 8px 24px rgba(20,40,30,.06);}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:var(--font)"Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;}
+    .ssbon-nav{background:#fff;border-bottom:1px solid #e5e8eb;}
+    .ssbon-nav-inner{max-width:1400px;margin:0 auto;padding:0 18px;min-height:48px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+    .ssbon-nav-brand{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#191f28;white-space:nowrap;text-decoration:none;}
+    .ssbon-nav-dot{width:8px;height:8px;border-radius:50%;background:#3182f6;display:inline-block;}
+    .ssbon-nav-links{display:flex;gap:4px;flex:1;flex-wrap:wrap;}
+    .ssbon-navg{position:relative;display:inline-block;}
+    .ssbon-navg-btn{font-family:inherit;font-size:13px;font-weight:600;color:#6b7684;background:transparent;border:none;padding:6px 11px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
+    .ssbon-navg-btn:hover,.ssbon-navg.open .ssbon-navg-btn{background:#f2f4f6;color:#191f28;}
+    .ssbon-navg-btn.active{background:#e8f3ff;color:#3182f6;}
+    .ssbon-beta{font-size:10px;font-weight:700;color:#9a7b1f;background:#f6efd8;padding:1px 5px;border-radius:10px;}
+    .ssbon-caret{font-size:9px;opacity:.6;}
+    .ssbon-navg-menu{position:absolute;top:100%;left:0;margin-top:0;padding-top:6px;background:#fff;border:1px solid #e5e8eb;border-radius:10px;box-shadow:0 8px 24px rgba(20,40,30,.14);padding:6px;min-width:168px;display:none;z-index:200;}
+    .ssbon-navg.open .ssbon-navg-menu{display:block;}
+    .ssbon-navg-menu a{display:block;text-decoration:none;font-size:13px;font-weight:600;color:#6b7684;padding:7px 10px;border-radius:7px;white-space:nowrap;}
+    .ssbon-navg-menu a:hover{background:#f2f4f6;color:#191f28;}
+    .ssbon-navg-menu a.active{background:#e8f3ff;color:#3182f6;}
+    .ssbon-nav-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+    .ssbon-nav-btn{font-family:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;color:#3182f6;background:#fff;border:1px solid #e5e8eb;}
+    .ssbon-nav-btn.primary{color:#fff;background:#3182f6;border-color:#3182f6;}
+    .ssbon-who{font-size:12px;color:#6b7684;} .ssbon-role{font-size:11px;color:#3182f6;background:#e8f3ff;padding:2px 8px;border-radius:20px;font-weight:600;}
+    .wrap{max-width:1100px;margin:0 auto;padding:16px 18px 48px;display:flex;flex-direction:column;gap:12px;}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;}
+    .card-title{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+    .card.off{opacity:.5;pointer-events:none;}
+    .row{display:flex;gap:12px;flex-wrap:wrap;}
+    .fl{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;flex:1;min-width:160px;}
+    .fl label{font-size:11px;font-weight:600;color:var(--muted);}
+    .fl select,.fl input[type="text"],.fl input[type="password"]{font-family:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f9fafb;color:var(--ink);width:100%;}
+    .fl select:focus,.fl input:focus{outline:none;border-color:var(--accent);}
+    textarea{font-family:inherit;font-size:13px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f9fafb;color:var(--ink);width:100%;min-height:150px;resize:vertical;line-height:1.5;}
+    textarea:focus{outline:none;border-color:var(--accent);}
+    .btn{font-family:inherit;font-size:13px;font-weight:600;padding:9px 16px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);}
+    .btn:hover{background:#f2f4f6;} .btn:disabled{opacity:.5;cursor:not-allowed;}
+    .btn-primary{color:#fff;background:var(--accent);border-color:var(--accent);} .btn-primary:hover{background:#1b64da;}
+    .btn-sm{font-size:12px;padding:6px 11px;}
+    .hint{font-size:12px;color:var(--muted);line-height:1.6;}
+    .mt8{margin-top:8px;} .mt12{margin-top:12px;}
+    .keybar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;} .keybar .fl{min-width:280px;}
+    .key-ok{font-size:12px;color:var(--accent);font-weight:600;} .key-no{font-size:12px;color:var(--warn);font-weight:600;}
+    .sumgrid{display:flex;gap:8px;flex-wrap:wrap;}
+    .sumbox{background:#f9fafb;border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-width:92px;}
+    .sumbox .n{font-size:18px;font-weight:700;color:var(--ink);} .sumbox .l{font-size:11px;color:var(--muted);}
+    .setinfo{font-size:12px;color:var(--muted);background:#f9fafb;border:1px solid var(--line);border-radius:8px;padding:7px 11px;margin-bottom:10px;}
+    .setinfo b{color:var(--ink);}
+    .kwcols{display:grid;grid-template-columns:1fr 1fr;gap:12px;} @media(max-width:720px){.kwcols{grid-template-columns:1fr;}}
+    .kwcol{border:1px solid var(--line);border-radius:10px;padding:10px;}
+    .kwcol h4{font-size:12px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+    .kwcol.pos h4{color:var(--good);} .kwcol.neg h4{color:var(--bad);}
+    .kwheads{display:flex;gap:6px;font-size:10.5px;color:var(--muted);margin-bottom:6px;padding:0 2px;}
+    .kwheads .a{flex:1;} .kwheads .b{flex:1.2;}
+    .kwrow{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+    .kwrow input.kw{flex:1;min-width:0;font-family:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:#f9fafb;}
+    .kwrow input.note{flex:1.2;min-width:0;font-family:inherit;font-size:11.5px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--muted);}
+    .kwrow .x{cursor:pointer;color:var(--muted);font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:#fff;}
+    .kwrow .x:hover{color:var(--bad);border-color:#ffc9cc;}
+    .kwadd{display:flex;gap:6px;margin-top:8px;}
+    .kwadd input{flex:1;font-family:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#f9fafb;}
+    table.agg{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;}
+    table.agg th,table.agg td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;}
+    table.agg th{color:var(--muted);font-weight:600;font-size:11px;}
+    table.agg td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;}
+    .bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;min-width:60px;}
+    .bar>span{display:block;height:100%;} .bar.pos>span{background:var(--good);} .bar.neg>span{background:var(--bad);}
+    .tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;}
+    .tag.pos{background:var(--good-bg);color:var(--good);} .tag.neg{background:var(--bad-bg);color:var(--bad);}
+    details.ev{margin-top:12px;} details.ev summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);}
+    table.res{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;}
+    table.res th,table.res td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
+    table.res td.k{white-space:nowrap;font-weight:600;}
+    .progress{display:none;font-size:13px;color:var(--accent);font-weight:600;margin-top:10px;}
+    #progwrap{display:none;margin-top:8px;} .pbar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;} .pbar>span{display:block;height:100%;width:0%;background:var(--accent);transition:width .25s;}
+    .err{display:none;font-size:13px;color:var(--warn);font-weight:600;margin-top:10px;white-space:pre-wrap;}
+    #flash{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:999;} #flash.show{opacity:1;}
+    .modal-bg{display:none;position:fixed;inset:0;background:rgba(20,30,25,.45);z-index:900;align-items:center;justify-content:center;padding:20px;} .modal-bg.show{display:flex;}
+    .modal{background:#fff;border-radius:14px;max-width:720px;width:100%;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;}
+    .modal-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;} .modal-head h3{font-size:15px;font-weight:700;flex:1;}
+    .tabs{display:flex;gap:4px;} .tab{font-family:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px;cursor:pointer;color:var(--muted);border:none;background:#f2f4f6;} .tab.active{background:var(--accent-soft);color:var(--accent);}
+    .modal-body{padding:12px 18px;overflow:auto;}
+    .sc-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);} .sc-item-info{flex:1;min-width:0;} .sc-item-title{font-size:13.5px;font-weight:600;} .sc-item-sub{font-size:11.5px;color:var(--muted);margin-top:2px;} .sc-item-btns{display:flex;gap:6px;flex-shrink:0;} .sc-empty{text-align:center;color:var(--muted);padding:28px;font-size:13px;}
+    .kwlink{color:var(--accent);text-decoration:none;border-bottom:1px dashed var(--accent);cursor:pointer;} .kwlink:hover{color:#1b64da;}
+    mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px;}
+    #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
+  </style>
+  <link rel="stylesheet" href="theme.css" />
+<style>
+.src-guide{margin-top:6px;font-size:13px;color:var(--t-g700);} .src-guide summary{cursor:pointer;font-weight:600;} .src-guide ol{margin:8px 0 0 18px;line-height:1.7;}
+.src-item{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);} .src-item.on{background:var(--t-blue-50);border-radius:10px;}
+.src-chk input{width:16px;height:16px;} .src-info{flex:1;min-width:0;}
+.src-title{font-size:14.5px;font-weight:700;color:var(--t-g900);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.src-ch{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--t-blue-100);color:var(--t-blue-h);}
+.src-url{text-decoration:none;color:var(--t-g500);} .src-sub{font-size:12.5px;color:var(--t-g600);margin-top:3px;} .src-new{font-weight:700;color:var(--t-blue-h);}
+.src-link{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;} .src-tag{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--t-g100);color:var(--t-g700);} .src-tag.off{color:var(--t-g500);background:#fff;border:1px dashed var(--t-g300);}
+.src-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+</style>
+</head>
+<body class="rv">
+<nav class="ssbon-nav">
+  <div class="ssbon-nav-inner">
+    <a class="ssbon-nav-brand" href="review-analyzer.html"><span class="ssbon-nav-dot"></span>연구개발팀 업무도구</a><span id="app-ver" style="font-size:11px;color:#8b95a1;font-weight:600;white-space:nowrap;margin-left:2px;"></span>
+    <div class="ssbon-nav-links">
+      <div class="ssbon-navg">
+        <button type="button" class="ssbon-navg-btn" data-grp="review">리뷰분석<span class="ssbon-caret">▾</span></button>
+        <div class="ssbon-navg-menu"><a href="review-analyzer.html" data-nav="review-analyzer.html">리뷰 분석기</a><a href="review-sources.html" data-nav="review-sources.html">리뷰 수집함</a><a href="review-library.html" data-nav="review-library.html">보고서 보관함</a></div>
+      </div>
+      <div class="ssbon-navg">
+        <button type="button" class="ssbon-navg-btn" data-grp="price">가격정책 <span class="ssbon-beta">Beta</span><span class="ssbon-caret">▾</span></button>
+        <div class="ssbon-navg-menu">
+          <a href="simulator.html" data-nav="simulator.html">가격 시뮬레이터</a>
+          <a href="pricing.html" data-nav="pricing.html">가격정책</a>
+          <a href="products.html" data-nav="products.html">상품 마스터</a>
+          <a href="channels.html" data-nav="channels.html">채널 마스터</a>
+          <a href="freight.html" data-nav="freight.html">운반비 마스터</a>
+        </div>
+      </div>
+    </div>
+    <div class="ssbon-nav-right">
+      <span class="ssbon-who" id="nav-who"></span>
+      <span class="ssbon-role" id="nav-role" style="display:none;"></span>
+      <button class="ssbon-nav-btn primary" id="nav-admin-btn" style="display:none;" onclick="location.href='admin.html'">사용자 관리</button>
+      <button class="ssbon-nav-btn" id="nav-logout-btn" style="display:none;">로그아웃</button>
+    </div>
+  </div>
+</nav>
+<script>
+(function(){ var page=location.pathname.split('/').pop()||'index.html';
+  document.querySelectorAll('.ssbon-navg').forEach(function(g){ var btn=g.querySelector('.ssbon-navg-btn'),menu=g.querySelector('.ssbon-navg-menu'),cur=menu.querySelector('a[data-nav="'+page+'"]');
+    if(cur){btn.classList.add('active');cur.classList.add('active');}
+    btn.addEventListener('click',function(e){e.stopPropagation();var o=g.classList.contains('open');document.querySelectorAll('.ssbon-navg').forEach(function(x){x.classList.remove('open');});if(!o)g.classList.add('open');});
+    g.addEventListener('mouseenter',function(){clearTimeout(g._t);g.classList.add('open');}); g.addEventListener('mouseleave',function(){g._t=setTimeout(function(){g.classList.remove('open');},240);}); });
+  document.addEventListener('click',function(){document.querySelectorAll('.ssbon-navg').forEach(function(x){x.classList.remove('open');});});
+})();
+</script>
+<div id="authGate"><div>
+  <p id="gateMsg" style="font-size:18px;font-weight:700;color:var(--ink);">로그인 확인 중...</p>
+  <p id="gateSub" style="font-size:13px;color:var(--muted);margin-top:8px;"></p>
+  <button id="gateBtn" style="display:none;margin-top:16px;" class="btn btn-primary">로그아웃</button>
+</div></div>
+<div id="app" style="display:none;"><div class="wrap">
+    <div class="card"><div class="card-title"><span>리뷰 수집함</span><div style="display:flex;gap:6px;align-items:center;"><span class="hint" id="sel-cnt"></span><button class="btn btn-primary btn-sm" id="btn-analyze-sel" disabled>선택한 수집함 분석하기</button></div></div>
+      <details class="src-guide"><summary>사용 방법</summary>
+        <ol>
+          <li>판매페이지에서 평소처럼 <b>리뷰 추출 북마클릿</b>을 실행하면, 시트 저장과 함께 추출한 리뷰가 여기에 <b>상품 × 채널</b>별로 쌓여요. (관리자가 사용자 관리에서 연결 토큰을 발급하고 Apps Script에 넣어야 해요)</li>
+          <li>같은 리뷰는 한 번만 저장돼요. 최신순으로 조금씩 다시 추출해도 <b>새 리뷰만</b> 더해져요.</li>
+          <li>품목·키워드 사전을 연결해 두면 <b>분석하기</b>를 누를 때 분석기에 리뷰·품목·사전이 한 번에 들어가요. 같은 제품의 여러 채널을 체크해 함께 분석할 수 있어요.</li>
+        </ol>
+      </details>
+      <div id="src-list" class="mt12"><div class="sc-empty">불러오는 중...</div></div>
+    </div>
+</div></div>
+<div class="modal-bg" id="srcset-bg"><div class="modal" style="max-width:520px;"><div class="modal-head"><h3>수집함 설정</h3><button class="btn btn-sm" id="srcset-close">닫기</button></div><div class="modal-body">
+  <div class="fl"><label>표시 이름</label><input type="text" id="ss-label" maxlength="120" placeholder="비워두면 추출된 상품명"></div>
+  <div class="fl mt12"><label>판매페이지 주소</label><input type="url" id="ss-url" placeholder="https://"></div>
+  <div class="fl mt12"><label>품목</label><select id="ss-prod"></select></div>
+  <div class="fl mt12"><label>키워드 사전</label><select id="ss-set"></select></div>
+  <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:14px;"><button class="btn btn-primary btn-sm" id="ss-save">저장</button></div>
+</div></div></div>
+<div class="modal-bg" id="kw-bg"><div class="modal"><div class="modal-head"><h3 id="kw-modal-title">리뷰</h3><button class="btn btn-sm" id="kw-close">닫기</button></div><div class="modal-body" id="kw-modal-body"></div></div></div>
+<div id="flash"></div>
+<script>
+  const SB_URL="https://ngvgzfhvjaowwhnmmpex.supabase.co";
+  const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ndmd6Zmh2amFvd3dobm1tcGV4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwMzgyNjQsImV4cCI6MjA5NTYxNDI2NH0.jO5Ab8trHPyamHhYFXi9UWvQ217pDJW9qplBWph8cgg";
+  const sb=window.supabase.createClient(SB_URL,SB_KEY);
+  // Supabase는 한 번에 최대 1000행만 돌려주므로 1000행씩 나눠 모두 불러옴
+  async function fetchItems(aid){const out=[],P=1000;for(let f=0;;f+=P){const{data,error}=await sb.from('review_analysis_items').select('*').eq('analysis_id',aid).order('id').range(f,f+P-1);if(error)throw error;out.push(...(data||[]));if(!data||data.length<P)break;}return {data:out};}
+  // 자동 생성 제목의 '· 채널 날짜시각' 꼬리를 떼고 표시
+  function cleanTitle(t,a){a=a||{};t=(''+(t||'')).replace(/\s*\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?\s*(오전|오후)\s*\d{1,2}:\d{2}(:\d{2})?\s*$/,'').trim();if(a.channel&&t.endsWith(' · '+a.channel))t=t.slice(0,-(a.channel.length+3)).trim();return t||a.product_name||'';}
+  function subHead(r){const t=cleanTitle(r.title,r);return [r.product_name&&r.product_name!==t?r.product_name:'',r.channel||''].filter(Boolean).join(' · ');}
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  function flash(t){const f=$('flash');f.textContent=t;f.classList.add('show');setTimeout(()=>f.classList.remove('show'),2200);}
+  function when(s){try{return new Date(s).toLocaleString('ko-KR',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}}
+  function escRe(s){return (s||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+  function truncate(s,n){s=s||'';return s.length>n?s.slice(0,n)+'…':s;}
+  function hl(full,terms){const f=esc(full||'');if(!terms||!terms.length)return f;const t=terms.filter(x=>x&&(''+x).length>=2).map(x=>escRe(esc(x))).sort((a,b)=>b.length-a.length);if(!t.length)return f;try{return f.replace(new RegExp('('+t.join('|')+')','g'),'<mark>$1</mark>');}catch(e){return f;}}
+  function rvMetaLine(m,e){const p=[];if(e&&e.tag)p.push(`<span class="rv-tag">${esc(e.tag)}</span>`);if(m){if(m.channel)p.push(`<span class="rv-ch">${esc(m.channel)}</span>`);if(m.date)p.push(`<span>${esc(m.date)}</span>`);if(m.rating!=null&&m.rating!=='')p.push(`<span class="rv-star">★${esc(m.rating)}</span>`);if(m.option)p.push(`<span class="rv-opt">옵션 ${esc(m.option)}</span>`);}return p.join('');}
+  function showReviewModal(title,list,rt,terms,meta){meta=meta||((typeof curView!=='undefined'&&curView&&curView.meta)||{});$('kw-modal-title').textContent=title;$('kw-modal-body').innerHTML=list.length?list.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div class="rv-meta"><b>#${esc(e.row_no)}</b>${rvMetaLine(meta[e.row_no],e)}</div><div style="font-size:13px;margin-top:6px;line-height:1.7;">${hl(rt[e.row_no]||'',e.terms||terms)}</div></div>`).join(''):'<div class="sc-empty">표시할 리뷰가 없습니다. (원본 보고서가 삭제됐거나, 리뷰 원문이 연결되지 않은 공유 보고서일 수 있어요)</div>';$('kw-bg').classList.add('show');}
+  (function(){var k=$('kw-close');if(k){k.addEventListener('click',()=>$('kw-bg').classList.remove('show'));$('kw-bg').addEventListener('click',e=>{if(e.target.id==='kw-bg')$('kw-bg').classList.remove('show');});}})();
+  let me=null,canEdit=false;
+  function initNav(u){var w=$('nav-who');if(w)w.textContent=(u.name||u.email||'');var r=$('nav-role');if(r){r.textContent=({admin:'관리자',master:'편집자',user:'일반',pending:'승인 대기'})[u.role]||u.role||'';r.style.display='inline';}var ab=$('nav-admin-btn');if(ab)ab.style.display=(u.role==='admin')?'inline-block':'none';var lo=$('nav-logout-btn');if(lo){lo.style.display='inline-block';lo.onclick=async function(){await sb.auth.signOut();location.href='index.html';};}}
+  $('gateBtn').addEventListener('click',async()=>{await sb.auth.signOut();location.href='./index.html';});
+  (async function(){const r0=await sb.auth.getSession();const session=r0.data.session;if(!session){location.href='./index.html';return;}let p=null;try{const r=await sb.from('users').select('*').eq('id',session.user.id).single();p=r.data;}catch(e){}if(p&&p.is_active&&p.role!=='pending'){me=p;canEdit=(p.role==='master'||p.role==='admin');$('authGate').style.display='none';$('app').style.display='block';initNav(p);if(typeof pageInit==='function')await pageInit();}else{$('gateMsg').textContent='승인 대기 중입니다';$('gateSub').textContent='관리자 승인이 완료되면 이용할 수 있습니다.';$('gateBtn').style.display='inline-block';}})();
+  // ── 리뷰 수집함 ──
+  let SRC=[],PRODS=[],SETS=[];const selSrc=new Set();
+  const fmtD=d=>{const m=(''+(d||'')).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return d||'';return (m[1].length===2?'20'+m[1]:m[1])+'.'+m[2].padStart(2,'0')+'.'+m[3].padStart(2,'0');};
+  async function fetchRecords(ids,limit){const out=[],P=1000;for(let f=0;;f+=P){let q=sb.from('review_records').select('*').in('source_id',ids).order('review_date',{ascending:false}).order('id',{ascending:false}).range(f,f+P-1);const{data,error}=await q;if(error)throw error;out.push(...(data||[]));if(!data||data.length<P||(limit&&out.length>=limit))break;}return limit?out.slice(0,limit):out;}
+  async function latestDates(){const m={};await Promise.all(SRC.map(async s=>{try{const{data}=await sb.from('review_records').select('review_date').eq('source_id',s.id).order('review_date',{ascending:false}).limit(1);m[s.id]=data&&data[0]?data[0].review_date:'';}catch(_){}}));return m;}
+  async function loadAll(){
+    const b=$('src-list');
+    const r=await Promise.all([sb.from('review_sources').select('*').order('last_ingest_at',{ascending:false,nullsFirst:false}),sb.from('review_products').select('id,name').order('name'),sb.from('review_keyword_sets').select('id,name,pos,neg').order('updated_at',{ascending:false})]);
+    if(r[0].error){b.innerHTML='<div class="sc-empty">불러오기 실패: '+esc(r[0].error.message)+' (db/review_sources.sql 실행 필요)</div>';return;}
+    SRC=r[0].data||[];PRODS=r[1].data||[];SETS=r[2].data||[];
+    if(!SRC.length){b.innerHTML='<div class="sc-empty">아직 수집된 리뷰가 없어요. 판매페이지에서 리뷰 추출 북마클릿을 실행하면 여기에 쌓여요.<br><span class="hint">관리자: 사용자 관리 → 리뷰 수집 연결 토큰 발급 → Apps Script에 등록</span></div>';return;}
+    const ld=await latestDates();
+    const pn=id=>(PRODS.find(p=>p.id===id)||{}).name||'',sn=id=>(SETS.find(s=>s.id===id)||{}).name||'';
+    b.innerHTML=SRC.map((s,i)=>`<div class="src-item${selSrc.has(s.id)?' on':''}"><label class="src-chk"><input type="checkbox" data-sel="${i}" ${selSrc.has(s.id)?'checked':''}></label>
+      <div class="src-info"><div class="src-title"><span class="src-ch">${esc(s.channel)}</span>${esc(s.label||s.product_name)}${s.url?` <a href="${esc(s.url)}" target="_blank" rel="noopener" class="src-url" title="판매페이지 열기">↗</a>`:''}</div>
+        <div class="src-sub">리뷰 <b>${(s.review_count||0).toLocaleString('ko-KR')}건</b> · 최근 리뷰 ${esc(fmtD(ld[s.id])||'-')} · 마지막 수집 ${s.last_ingest_at?esc(when(s.last_ingest_at)):'-'}${s.last_added?` <span class="src-new">+${s.last_added} 새 리뷰</span>`:''}</div>
+        <div class="src-link">${s.product_id?`<span class="src-tag">품목 ${esc(pn(s.product_id))}</span>`:'<span class="src-tag off">품목 미연결</span>'}${s.keyword_set_id?`<span class="src-tag">사전 ${esc(sn(s.keyword_set_id))}</span>`:'<span class="src-tag off">사전 미연결</span>'}</div></div>
+      <div class="src-btns"><button class="btn btn-sm" data-view="${i}">리뷰 보기</button><button class="btn btn-sm" data-set="${i}">설정</button><button class="btn btn-sm btn-primary" data-go="${i}">분석하기</button>${me.role==='admin'?`<button class="btn btn-sm" data-del="${i}">삭제</button>`:''}</div></div>`).join('');
+    b.querySelectorAll('[data-sel]').forEach(c=>c.addEventListener('change',()=>{const id=SRC[+c.dataset.sel].id;c.checked?selSrc.add(id):selSrc.delete(id);c.closest('.src-item').classList.toggle('on',c.checked);updSel();}));
+    b.querySelectorAll('[data-view]').forEach(x=>x.addEventListener('click',()=>viewSrc(SRC[+x.dataset.view])));
+    b.querySelectorAll('[data-set]').forEach(x=>x.addEventListener('click',()=>editSrc(SRC[+x.dataset.set])));
+    b.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>goAnalyze([SRC[+x.dataset.go]])));
+    b.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',async()=>{const s=SRC[+x.dataset.del];if(!confirm(`"${s.label||s.product_name}" (${s.channel}) 수집함과 리뷰 ${s.review_count}건을 삭제할까요? 되돌릴 수 없어요. (구글 시트·보고서는 그대로)`))return;const{error}=await sb.from('review_sources').delete().eq('id',s.id);if(error){alert('삭제 실패: '+error.message);return;}selSrc.delete(s.id);flash('삭제됨');loadAll();}));
+    updSel();
+  }
+  function updSel(){const n=selSrc.size;$('sel-cnt').textContent=n?n+'개 선택':'';$('btn-analyze-sel').disabled=!n;}
+  $('btn-analyze-sel').addEventListener('click',()=>goAnalyze(SRC.filter(s=>selSrc.has(s.id))));
+  async function viewSrc(s){$('kw-modal-title').textContent=(s.label||s.product_name)+' · '+s.channel+' — 최근 리뷰';$('kw-modal-body').innerHTML='<div class="sc-empty">불러오는 중...</div>';$('kw-bg').classList.add('show');
+    try{const rows=await fetchRecords([s.id],300);const meta={};rows.forEach((r,i)=>{meta[i+1]={channel:r.channel,date:r.review_date,rating:r.rating,option:r.purchase_option};});
+      showReviewModal(`${s.label||s.product_name} · ${s.channel} — 최근 리뷰 (${rows.length}건${s.review_count>rows.length?' / 전체 '+s.review_count+'건':''})`,rows.map((r,i)=>({row_no:i+1})),Object.fromEntries(rows.map((r,i)=>[i+1,[r.title,r.content].filter(Boolean).join(' ')])),[],meta);}catch(e){$('kw-modal-body').innerHTML='<div class="sc-empty">실패: '+esc(e.message||e)+'</div>';}}
+  function editSrc(s){$('ss-label').value=s.label||'';$('ss-url').value=s.url||'';
+    $('ss-prod').innerHTML='<option value="">— 연결 안 함 —</option>'+PRODS.map(p=>`<option value="${esc(p.id)}"${p.id===s.product_id?' selected':''}>${esc(p.name)}</option>`).join('');
+    $('ss-set').innerHTML='<option value="">— 연결 안 함 —</option>'+SETS.map(p=>`<option value="${esc(p.id)}"${p.id===s.keyword_set_id?' selected':''}>${esc(p.name)}</option>`).join('');
+    $('srcset-bg').classList.add('show');
+    $('ss-save').onclick=async()=>{const u=$('ss-url').value.trim();if(u&&!/^https?:\/\//i.test(u)){flash('주소는 http로 시작해야 해요');return;}
+      const{error}=await sb.from('review_sources').update({label:$('ss-label').value.trim()||null,url:u||null,product_id:$('ss-prod').value||null,keyword_set_id:$('ss-set').value||null}).eq('id',s.id);
+      if(error){alert('저장 실패: '+error.message);return;}$('srcset-bg').classList.remove('show');flash('✓ 저장했어요');loadAll();};}
+  $('srcset-close').addEventListener('click',()=>$('srcset-bg').classList.remove('show'));$('srcset-bg').addEventListener('click',e=>{if(e.target.id==='srcset-bg')$('srcset-bg').classList.remove('show');});
+  async function goAnalyze(list){if(!list.length)return;
+    const btns=document.querySelectorAll('[data-go],#btn-analyze-sel');btns.forEach(b=>b.disabled=true);flash('리뷰 불러오는 중...');
+    try{const rows=await fetchRecords(list.map(s=>s.id));if(!rows.length){flash('수집된 리뷰가 없어요');return;}
+      rows.sort((a,b)=>String(b.review_date||'').localeCompare(String(a.review_date||'')));
+      const cl=v=>String(v==null?'':v).replace(/[\t\r\n]+/g,' ').trim();
+      const head=['상품명','구매채널','리뷰작성일','별점','작성자','구매옵션','리뷰제목','리뷰내용','비고'];
+      const srcOf=Object.fromEntries(list.map(s=>[s.id,s]));
+      const raw=[head.join('\t')].concat(rows.map(r=>[srcOf[r.source_id].product_name,r.channel||srcOf[r.source_id].channel,r.review_date,r.rating,r.author,r.purchase_option,r.title,r.content,r.note].map(cl).join('\t'))).join('\n');
+      const pid=(list.find(s=>s.product_id)||{}).product_id||'',setId=(list.find(s=>s.keyword_set_id)||{}).keyword_set_id||'';
+      try{sessionStorage.setItem('ssbon_reanalyze',JSON.stringify({raw,pid,setId}));}catch(_){alert('리뷰가 너무 많아 한 번에 넘길 수 없어요. 채널을 나눠서 분석해 주세요.');return;}
+      location.href='review-analyzer.html';
+    }catch(e){alert('불러오기 실패: '+(e.message||e));}finally{btns.forEach(b=>b.disabled=false);updSel();}}
+  async function pageInit(){loadAll();}
+</script>
+<script>
+(function(){var BUILD='1.32.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+</script>
+</body>
+</html>
