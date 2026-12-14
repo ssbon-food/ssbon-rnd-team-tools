@@ -115,6 +115,10 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
 #mon-card .mon-warn{margin-top:10px;font-size:12.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:9px 12px;line-height:1.6;}
 #mon-card .mon-q{margin-top:12px;font-size:13px;color:var(--t-g800);} #mon-card .mon-info{margin-top:10px;font-size:13px;color:var(--t-g700);}
 #mon-card .mon-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;} #mon-card .mon-opt{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;font-size:13px;} #mon-card .mon-opt span{color:var(--t-g600);font-size:12px;} #mon-card .mon-opt:has(input:checked){border-color:var(--accent);background:var(--t-blue-50);}
+#mon-card .mon-pick{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafbfc;} #mon-card .mon-chips{display:flex;gap:6px;flex-wrap:wrap;}
+#mon-card .mon-chip{font-family:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--t-g700);cursor:pointer;} #mon-card .mon-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+#mon-card .mon-date{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--t-g700);} #mon-card .mon-date input{font-family:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;}
+#mon-card .mon-est{margin-top:6px;font-size:12.5px;color:var(--t-g700);} #mon-card .mon-info .btn{margin:0 4px;padding:3px 9px;font-size:11.5px;}
 #mon-card .mon-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px;} #mon-card .mon-act a.btn{text-decoration:none;}
 </style>
   <link rel="stylesheet" href="theme.css" />
@@ -1106,6 +1110,21 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   }
   // 사전을 고르거나 저장하면 이 품목의 판매페이지에 연결
   async function monOnSet(){if(!MON)return;if(currentSet.id&&MON.sources.some(s=>s.keyword_set_id!==currentSet.id)){const{error}=await sb.from('review_sources').update({keyword_set_id:currentSet.id}).eq('product_id',MON.pid);if(!error)MON.sources.forEach(s=>{s.keyword_set_id=currentSet.id;});}monRender();}
+  // 범위 고르기: 빠른 선택 + 달력(시작일). 비우면 전체. 끝은 항상 오늘까지(새 리뷰가 계속 더해짐)
+  function monPickerHTML(cur){
+    const ds=MON.all.map(r=>r.date).filter(Boolean).sort(),min=ds[0]||'',max=ds[ds.length-1]||'';
+    return `<div class="mon-pick"><div class="mon-chips">${[['all','전체'],['1y','최근 1년'],['6m','최근 6개월'],['3m','최근 3개월']].map(([k,l])=>`<button type="button" class="mon-chip" data-q="${k}">${l}</button>`).join('')}</div>
+      <label class="mon-date">시작일 <input type="date" id="mon-date" value="${esc(cur||'')}" min="${esc(min)}" max="${esc(max)}"> ~ 오늘</label>
+      <div class="mon-est" id="mon-est"></div></div>`;
+  }
+  function monBindPicker(onEst){
+    const inp=$('mon-date');const est=()=>{const from=inp.value||'';const list=MON.all.filter(r=>monInScope(r,from));
+      document.querySelectorAll('.mon-chip').forEach(c=>c.classList.toggle('on',monScopeFrom(c.dataset.q)===from));
+      $('mon-est').innerHTML=`<b>${from?esc(from)+' ~ 오늘':'전체 기간'}</b> · 리뷰 ${monNf(list.length)}건`+(posKw.length+negKw.length?` · 처음부터 분석하면 약 ${monCost(list)}원`:'');if(onEst)onEst(from,list);};
+    document.querySelectorAll('.mon-chip').forEach(c=>c.addEventListener('click',()=>{inp.value=monScopeFrom(c.dataset.q);est();}));
+    inp.addEventListener('change',est);inp.addEventListener('input',est);est();
+    return ()=>inp.value||'';
+  }
   function monRender(){
     if(!MON||!$('mon-body'))return;const b=$('mon-body'),R=MON.report,kwOk=posKw.length+negKw.length>0,all=MON.all;
     if(!MON.sources.length){b.innerHTML='<div class="sc-empty">이 품목에 연결된 판매페이지가 없어요. 리뷰 수집함에서 판매페이지를 이 품목으로 묶어 주세요.</div>';return;}
@@ -1113,17 +1132,23 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
     const head=`<div class="mon-stat">${Object.entries(chCount).map(([c,n])=>`<span class="ch-chip">${esc(c)} <b>${monNf(n)}</b></span>`).join('')}<span class="hint">수집된 리뷰 ${monNf(all.length)}건 · ${currentSet.id?'사전 <b>'+esc(currentSet.name)+'</b>':(kwOk?'사전 미저장':'사전 없음')}</span></div>`;
     const kwMsg=kwOk?'':`<div class="mon-warn">키워드 사전이 필요해요. 아래 <b>② 키워드</b>에서 <b>📚 사전</b>으로 고르거나, <b>✨ AI 도출</b> 후 <b>💾 저장</b>하세요. 고르거나 저장한 사전은 이 품목에 연결돼요.</div>`;
     if(!R||!MON.items.length){
-      const opts=[['all','전체'],['1y','최근 1년'],['6m','최근 6개월'],['3m','최근 3개월']];
-      b.innerHTML=head+kwMsg+`<div class="mon-q">처음 보고서에 넣을 리뷰 범위를 고르세요. 그 뒤로는 <b>새 리뷰만</b> 더해요.</div><div class="mon-opts">${opts.map(([k,l],i)=>{const list=all.filter(r=>monInScope(r,monScopeFrom(k)));return `<label class="mon-opt"><input type="radio" name="mon-scope" value="${k}" ${i===0?'checked':''}><b>${l}</b><span>${monNf(list.length)}건${kwOk?' · 약 '+monCost(list)+'원':''}</span></label>`;}).join('')}</div>
-        <div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk?'':'disabled'}>보고서 만들기</button><a class="btn btn-sm" href="review-sources.html">리뷰 수집함</a></div>`;
-      $('mon-go').onclick=()=>{const k=(document.querySelector('[name=mon-scope]:checked')||{}).value||'all';monRun({from:monScopeFrom(k),full:true});};
+      b.innerHTML=head+kwMsg+`<div class="mon-q">처음 보고서에 넣을 리뷰 범위를 고르세요. 그 뒤로는 <b>새 리뷰만</b> 더해요.</div>`+monPickerHTML(monScopeFrom('1y'))+
+        `<div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk?'':'disabled'}>보고서 만들기</button><a class="btn btn-sm" href="review-sources.html">리뷰 수집함</a></div>`;
+      const getFrom=monBindPicker((from,list)=>{$('mon-go').disabled=!kwOk||!list.length;});
+      $('mon-go').onclick=()=>monRun({from:getFrom(),full:true});
     }else{
       const from=R.scope_from||'',scoped=all.filter(r=>monInScope(r,from)),fresh=scoped.filter(r=>!MON.analyzed.has(r.row_no));
-      b.innerHTML=head+kwMsg+`<div class="mon-info">분석 범위 <b>${from?esc(from)+' 이후':'전체'}</b> · 분석된 리뷰 <b>${monNf(scoped.length-fresh.length)}건</b> · 마지막 업데이트 ${esc(when(R.updated_at||R.created_at))}</div>
+      b.innerHTML=head+kwMsg+`<div class="mon-info">분석 범위 <b>${from?esc(from)+' ~ 오늘':'전체 기간'}</b> <button class="btn btn-sm" id="mon-scope-btn">범위 변경</button> · 분석된 리뷰 <b>${monNf(scoped.length-fresh.length)}건</b> · 마지막 업데이트 ${esc(when(R.updated_at||R.created_at))}</div>
+        <div id="mon-scope-box" style="display:none;">${monPickerHTML(from)}<div class="mon-act"><button class="btn btn-sm btn-primary" id="mon-scope-ok">이 범위로 바꾸기</button><button class="btn btn-sm" id="mon-scope-x">취소</button></div><div class="hint">시작일을 앞당기면 새로 들어온 기간의 리뷰가 '새 리뷰'로 잡혀 업데이트 때 분석돼요. 늦추면 그 이전 리뷰는 보고서에서 빠져요(분석 결과는 남아 있어서 다시 앞당기면 돌아와요).</div></div>
         <div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk&&fresh.length?'':'disabled'}>${fresh.length?'보고서 업데이트 · 새 리뷰 '+monNf(fresh.length)+'건'+(kwOk?' · 약 '+monCost(fresh)+'원':''):'새 리뷰 없음'}</button>
         <button class="btn btn-sm" id="mon-full" ${kwOk?'':'disabled'} title="사전을 바꿨을 때 — 범위 안 리뷰를 지금 사전으로 처음부터 다시 분석">전체 다시 분석</button><a class="btn btn-sm" href="review-sources.html">리뷰 수집함</a></div>`;
       $('mon-go').onclick=()=>monRun({from,full:false});
       $('mon-full').onclick=()=>{if(!confirm(`범위 안 리뷰 ${monNf(scoped.length)}건을 지금 사전으로 처음부터 다시 분석할까요?\n예상 비용 약 ${monCost(scoped)}원`))return;monRun({from,full:true});};
+      $('mon-scope-btn').onclick=()=>{const box=$('mon-scope-box');box.style.display=box.style.display==='none'?'block':'none';if(box.style.display==='block'&&!box._b){box._b=1;const getFrom=monBindPicker();
+        $('mon-scope-ok').onclick=async()=>{const nf=getFrom()||null;const{error}=await sb.from('review_analyses').update({scope_from:nf}).eq('id',R.id);if(error){alert('범위 변경 실패: '+error.message);return;}
+          R.scope_from=nf;const Rr=monShowReport(false);const posN=Rr.agg.pos.reduce((s2,x)=>s2+x.count,0),negN=Rr.agg.neg.reduce((s2,x)=>s2+x.count,0);
+          await sb.from('review_analyses').update({summary:summaryObj(Rr),review_count:Rr.review_count,pos_count:posN,neg_count:negN}).eq('id',R.id);monRender();flash('✓ 분석 범위를 바꿨어요');};
+        $('mon-scope-x').onclick=()=>{box.style.display='none';};}};
     }
   }
   async function monRun(o){
@@ -1163,9 +1188,10 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   }
   // 보고서 = 분석된 리뷰 전체로 다시 집계 (aggregate는 전역 reviews 기준)
   function monShowReport(fresh){
+    const from=(MON.report&&MON.report.scope_from)||'';
     const done=new Set(MON.items.map(i=>i.row_no));
-    reviews=MON.all.filter(r=>done.has(r.row_no));allReviews=reviews;
-    const its=MON.items.filter(i=>i.polarity==='pos'||i.polarity==='neg').map(i=>({row_no:i.row_no,polarity:i.polarity,keyword:i.keyword}));
+    reviews=MON.all.filter(r=>done.has(r.row_no)&&(!from||(r.date&&r.date>=from)));allReviews=reviews;const inR=new Set(reviews.map(r=>r.row_no));
+    const its=MON.items.filter(i=>(i.polarity==='pos'||i.polarity==='neg')&&inR.has(i.row_no)).map(i=>({row_no:i.row_no,polarity:i.polarity,keyword:i.keyword}));
     const R=aggregate(its,reviews.filter(r=>r.hasContent).length,MON.pid);
     R.product_name=MON.name;R.review_count=reviews.length;R.set_name=currentSet.name||'';
     const s=(MON.report&&MON.report.summary)||{};if(!fresh&&s.insights)R.insights=s.insights;
@@ -1212,7 +1238,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.37.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.37.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
