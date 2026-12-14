@@ -270,8 +270,9 @@ window.__ssbonExtract = async (opts) => {
         if (/^(content-length|cookie|host|origin|referer|user-agent|sec-|accept-encoding|connection|priority)/i.test(k)) continue;
         H[k] = v;
       }
-      H['content-type'] = 'application/json';
-      if (!Object.keys(H).some((k) => /^accept$/i.test(k))) H.accept = 'application/json, text/plain, */*';
+      // 화면이 보낸 헤더를 그대로 (이름 대소문자가 달라 같은 헤더가 두 번 붙으면 네이버가 거절해요)
+      if (!Object.keys(H).some((k) => /^content-type$/i.test(k))) H['Content-Type'] = 'application/json';
+      if (!Object.keys(H).some((k) => /^accept$/i.test(k))) H.Accept = 'application/json, text/plain, */*';
       const url = /^https?:/.test(req.url) ? req.url : location.origin + req.url;
       const call = async (page, size) => {
         let err = '';
