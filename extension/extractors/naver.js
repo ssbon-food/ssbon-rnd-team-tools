@@ -205,7 +205,7 @@ window.__ssbonExtract = async (opts) => {
         const p = of2.apply(this, a);
         try {
           const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
-          if (u.includes('/reviews/query-pages')) {
+          if (u.includes('/reviews/query-pages') && !/photo|video/i.test(u)) {
             const hdrs = {};
             const take = (H) => { try { if (!H) return; if (typeof H.forEach === 'function') H.forEach((v, k) => { hdrs[k] = v; }); else Object.assign(hdrs, H); } catch (e) {} };
             if (a[0] && typeof a[0] === 'object' && a[0].headers) take(a[0].headers);
@@ -214,7 +214,7 @@ window.__ssbonExtract = async (opts) => {
             bodyP.then((b) => {
               if (!b) return;
               const pl = JSON.parse(b);
-              if (pl.originProductNo) window.__nvLastReq = { url: u, payload: pl, headers: hdrs };
+              if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(u)) window.__nvLastReq = { url: u, payload: pl, headers: hdrs };
               return p.then((r) => r.clone().json()).then((j) => window.__nvOnResp && window.__nvOnResp(pl, j));
             }).catch(() => {});
           }
@@ -227,9 +227,9 @@ window.__ssbonExtract = async (opts) => {
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) { try { (this._h2 = this._h2 || {})[k] = v; } catch (e) {} return oh2.apply(this, arguments); };
       XMLHttpRequest.prototype.send = function (b) {
         try {
-          if (String(this._u2 || '').includes('/reviews/query-pages') && b) {
+          if (String(this._u2 || '').includes('/reviews/query-pages') && !/photo|video/i.test(String(this._u2)) && b) {
             const pl = JSON.parse(b), x = this;
-            if (pl.originProductNo) window.__nvLastReq = { url: String(x._u2), payload: pl, headers: x._h2 || {} };
+            if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(String(x._u2))) window.__nvLastReq = { url: String(x._u2), payload: pl, headers: x._h2 || {} };
             x.addEventListener('load', () => { try { window.__nvOnResp && window.__nvOnResp(pl, JSON.parse(x.responseText)); } catch (e) {} });
           }
         } catch (e) {}
@@ -245,7 +245,7 @@ window.__ssbonExtract = async (opts) => {
     const openAll = async () => {
       for (let t = 0; t < 12; t++) {
         const btn = byText(/^리뷰\s*전체\s*보기/)[0];
-        if (btn) { try { btn.scrollIntoView({ block: 'center' }); } catch (e) {} btn.click(); return true; }
+        if (btn) { try { btn.scrollIntoView({ block: 'center' }); } catch (e) {} window.__nvLastReq = null; btn.click(); return true; } // 판매페이지 미리보기 요청은 버리고 전체보기 요청만
         const tab = byText(/^리뷰\s*[\(\d]?[\d,\.)만천]*\)?$/)[0];
         if (tab && t % 3 === 0) tab.click();
         window.scrollBy(0, Math.round(window.innerHeight * 0.8));
@@ -291,14 +291,14 @@ window.__ssbonExtract = async (opts) => {
       };
       U.report('빠른 수집 확인 중...', 0, 0);
       // 화면과 같은 크기(20개)로 요청해요 — 100개짜리 요청에는 네이버가 응답하지 않아요
-      const size = +req.payload.pageSize || 20;
+      const size = 20;
       const r1 = await call(1, size);
       if (!r1.j) { diag.push('빠른 수집 안 됨(' + r1.err + ') — 스크롤로 진행'); return null; }
       const tot = r1.j.totalElements || 0;
       const totalPages = r1.j.totalPages || Math.ceil((tot || 0) / size) || 1;
       // 여러 페이지를 동시에 요청해요 (429가 나면 잠시 쉬고 동시 요청 수를 줄여요)
       const got = new Map([[1, r1.j.contents]]);
-      let conc = size >= 100 ? 2 : 3, running = 0, next = 2, stop = !!r1.j.last, warning = '', pauseUntil = 0, failAt = 0;
+      let conc = 4, running = 0, next = 2, stop = !!r1.j.last, warning = '', pauseUntil = 0, failAt = 0;
       const contiguous = () => { const out = []; for (let k = 1; got.has(k); k++) out.push(...got.get(k)); return out; };
       const doneNow = () => { const it = contiguous(); return (target > 0 && it.length >= target) || (since && it.length && U.ymd(it[it.length - 1].createDate) < since); };
       const show = () => { const n = contiguous().length; U.report(got.size + '/' + totalPages + '페이지 · 누적 ' + n + '건 (' + size + '개씩 · ' + conc + '개 동시)', Math.round(got.size / totalPages * 100), n); };
@@ -321,7 +321,7 @@ window.__ssbonExtract = async (opts) => {
           await sleep(150 + Math.random() * 250);
         }
       };
-      await Promise.all([worker(), worker(), worker()]);
+      await Promise.all([worker(), worker(), worker(), worker()]);
       const items = contiguous();
       if (failAt) warning += ' 전체 ' + (tot ? tot.toLocaleString('ko-KR') + '건 중 ' : '') + items.length + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
       return { items, warning };
