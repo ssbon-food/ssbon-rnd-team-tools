@@ -471,7 +471,10 @@
     bindProdSel($('u-prod'));
     if($('u-proj'))$('u-proj').addEventListener('change',()=>{$('u-prod').value='';refreshProdSel();});}
   if($('pj-open'))$('pj-open').addEventListener('click',()=>{if(!PROJ_OK){alert('조사 기능을 쓰려면 관리자가 db/review_projects.sql을 실행해야 해요.');return;}editProject(null);});
-  async function saveRows(d){const job=JOB;job.channel=d.channel;
+  // DB(jsonb)가 못 받는 글자 지우기: \u0000 같은 제어 문자, 짝 없는 서로게이트(깨진 이모지)
+  const cleanStr=v=>typeof v!=='string'?v:v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'');
+  const cleanRow=r=>{const o={};for(const k in r)o[k]=cleanStr(r[k]);return o;};
+  async function saveRows(d){const job=JOB;job.channel=d.channel;d.rows=(d.rows||[]).map(cleanRow);d.productName=cleanStr(d.productName);
     jobShow(stepTag()+(job.source?job.label:(job.productId?pName(job.productId):(d.productName||''))+' · '+d.channel),'저장 중... ('+nf(d.rows.length)+'건)',100);
     try{let src=job.source||null,added=0,dup=0;const N=1000;
       for(let i=0;i===0||i<d.rows.length;i+=N){

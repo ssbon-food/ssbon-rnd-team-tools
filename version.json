@@ -1,5 +1,5 @@
 {
-  "version": "1.39.1",
+  "version": "1.39.2",
   "date": "2026-12-14",
-  "note": "컬리 추출 중간 멈춤 대응 · 처음부터 다시 가져오기"
+  "note": "리뷰 저장 오류(unsupported Unicode escape) 수정"
 }
