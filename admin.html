@@ -93,7 +93,7 @@
     <div class="ssbon-nav-links">
       <div class="ssbon-navg">
         <button type="button" class="ssbon-navg-btn" data-grp="review">리뷰분석<span class="ssbon-caret">▾</span></button>
-        <div class="ssbon-navg-menu"><a href="review-analyzer.html" data-nav="review-analyzer.html">리뷰 분석기</a><a href="review-library.html" data-nav="review-library.html">보고서 보관함</a></div>
+        <div class="ssbon-navg-menu"><a href="review-analyzer.html" data-nav="review-analyzer.html">리뷰 분석기</a><a href="review-sources.html" data-nav="review-sources.html">리뷰 수집함</a><a href="review-library.html" data-nav="review-library.html">보고서 보관함</a></div>
       </div>
       <div class="ssbon-navg">
         <button type="button" class="ssbon-navg-btn" data-grp="price">가격정책 <span class="ssbon-beta">Beta</span><span class="ssbon-caret">▾</span></button>
@@ -166,6 +166,17 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
+    <div class="panel keypanel" id="ingest-panel">
+      <h2 class="kp-title">리뷰 수집 연결 토큰</h2>
+      <p class="kp-sub">리뷰 추출 북마클릿(Apps Script)이 추출한 리뷰를 <b>리뷰 수집함</b>으로 보낼 때 쓰는 비밀 값이에요. 발급한 뒤 Apps Script의 스크립트 속성 <code>SSBON_TOKEN</code>에 붙여넣으세요.</p>
+      <div class="kp-row">
+        <input type="text" id="in-ingest" readonly placeholder="아직 발급하지 않았어요" />
+        <button class="btn ghost" id="btn-ingest-copy">복사</button>
+        <button class="btn primary" id="btn-ingest-new">새로 발급</button>
+      </div>
+      <p class="kp-status" id="ingest-status"></p>
+    </div>
+
     <div class="panel keypanel" id="usage-panel">
       <div class="us-head"><h2 class="kp-title" style="margin:0">AI 사용량</h2>
         <div class="us-chips" id="us-chips"><button data-r="month" class="on">이번 달</button><button data-r="prev">지난 달</button><button data-r="30">최근 30일</button><button data-r="all">전체</button></div></div>
@@ -297,6 +308,17 @@
       showMsg('팀 공용 키를 삭제했습니다.'); loadTeamKey();
     };
 
+    // 리뷰 수집 연결 토큰
+    async function loadIngest(){const el=document.getElementById('ingest-status');const{data,error}=await sb.from('app_settings').select('v,updated_at').eq('k','ingest_token').maybeSingle();
+      if(error){el.className='kp-status no';el.textContent='불러오기 실패: '+error.message;return;}
+      document.getElementById('in-ingest').value=(data&&data.v)||'';el.className='kp-status '+(data&&data.v?'ok':'no');el.textContent=data&&data.v?'발급됨 · '+new Date(data.updated_at).toLocaleString('ko-KR'):'발급 전 — 북마클릿이 수집함으로 보내지 않아요.';}
+    document.getElementById('btn-ingest-new').onclick=async function(){
+      if(document.getElementById('in-ingest').value&&!confirm('새로 발급하면 기존 토큰은 더 이상 동작하지 않아요. Apps Script의 SSBON_TOKEN도 바꿔야 해요. 계속할까요?'))return;
+      const a=new Uint8Array(24);crypto.getRandomValues(a);const t='ssbon_'+Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+      const{error}=await sb.from('app_settings').upsert({k:'ingest_token',v:t,updated_by:me.id,updated_at:new Date().toISOString()});
+      if(error){showMsg('발급 실패: '+error.message);return;}showMsg('✓ 연결 토큰을 발급했어요. 복사해서 Apps Script에 넣으세요.');loadIngest();};
+    document.getElementById('btn-ingest-copy').onclick=async function(){const v=document.getElementById('in-ingest').value;if(!v)return;try{await navigator.clipboard.writeText(v);showMsg('✓ 복사했어요');}catch(_){document.getElementById('in-ingest').select();document.execCommand('copy');showMsg('✓ 복사했어요');}};
+
     // AI 사용량
     let usRange='month',usRows=[],usOpen=null;
     function usFrom(r){const d=new Date();if(r==='month')return new Date(d.getFullYear(),d.getMonth(),1);if(r==='prev')return new Date(d.getFullYear(),d.getMonth()-1,1);if(r==='30')return new Date(Date.now()-30*864e5);return null;}
@@ -337,14 +359,14 @@
         me = p;
         initNav(p);
         loadUsers().then(loadUsage);
-        loadTeamKey();
+        loadTeamKey();loadIngest();
       } else {
         document.getElementById('gate').innerHTML = '<div><p>관리자 전용 페이지입니다</p><p style="font-size:13px;color:#6b7684;margin-top:8px;"><a href="./review-analyzer.html" style="color:#3182f6;">리뷰 분석기로 돌아가기</a></p></div>';
       }
     })();
   </script>
 <script>
-(function(){var BUILD='1.31.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.32.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
