@@ -1,5 +1,5 @@
 {
-  "version": "1.39.2",
+  "version": "1.40.0",
   "date": "2026-12-14",
-  "note": "리뷰 저장 오류(unsupported Unicode escape) 수정"
+  "note": "보관함에 저장 · 변화 알림 · 오래 안 본 품목 표시"
 }

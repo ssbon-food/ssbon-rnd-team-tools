@@ -144,7 +144,7 @@
         latest:list.map(s=>normD(LD[s.id])).filter(Boolean).sort().pop()||'',
         lastIngest:list.map(s=>s.last_ingest_at||'').sort().pop()||'',
         setId:(list.find(s=>s.keyword_set_id)||{}).keyword_set_id||''};});
-    if(IS_MON)out.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    if(IS_MON)out.sort((a,b)=>{const x=trendOf(a),y=trendOf(b);return ((y&&y.alert)?1:0)-((x&&x.alert)?1:0)||a.name.localeCompare(b.name,'ko');});
     else out.sort((a,b)=>(!a.pid)-(!b.pid)||String(b.lastIngest).localeCompare(String(a.lastIngest)));
     return out;}
   function rowHTML(s,un){
@@ -257,6 +257,18 @@
       location.href='review-analyzer.html?monitor='+todo[0]+'&run=1&scope='+$('pc-scope').value+(todo.length>1?'&queue='+todo.slice(1).join(','):'')+'&done='+encodeURIComponent(cmpUrl);};}
   // ── 제품 모니터링: 자사 품목 카드 (핵심 수치 + 수집·업데이트 한 번에) ──
   const pct=(a,b)=>b?Math.round(a/b*100):0;
+  // 변화 알림: 최근 30일 부정 언급률이 이전 3개월보다 뚜렷이 높거나, 부정 키워드가 늘었을 때
+  function trendOf(g){const m=MONR[g.pid],t=m&&m.summary&&m.summary.trend;if(!t||!t.recent||!t.prev)return null;
+    const R=t.recent,P=t.prev,rr=R.n?R.neg/R.n:0,pr=P.n?P.neg/P.n:0;
+    const kws=R.n>=10&&P.n>=20?Object.keys(R.kw||{}).map(k=>({k,c:R.kw[k],d:R.kw[k]/R.n-((P.kw||{})[k]||0)/P.n})).filter(x=>x.c>=3&&x.d>=0.03).sort((a,b)=>b.d-a.d).slice(0,3):[];
+    const up=R.n>=10&&P.n>=20&&rr-pr>=0.05&&rr>=pr*1.3;
+    return {rr,pr,R,P,kws,up,alert:up||kws.length>0,asOf:t.asOf};}
+  const daysSince=iso=>iso?Math.floor((Date.now()-new Date(iso).getTime())/864e5):null;
+  function trendHTML(g){const t=trendOf(g);if(!t)return '';
+    const p=x=>Math.round(x*100)+'%',ds=(t.asOf||'').slice(5).replace('-','/');
+    if(!t.alert)return `<div class="mp-trend">최근 30일 부정 언급 <b>${p(t.rr)}</b> · 이전 3개월 ${p(t.pr)} <span class="hint">(${esc(ds)} 기준 · 최근 30일 리뷰 ${nf(t.R.n)}건)</span></div>`;
+    return `<div class="mp-alert"><b>⚠ ${t.up?'부정 언급이 늘었어요':'늘어난 부정 키워드가 있어요'}</b> — 최근 30일 ${p(t.rr)} · 이전 3개월 ${p(t.pr)} <span class="hint">(${esc(ds)} 기준 · 최근 30일 리뷰 ${nf(t.R.n)}건)</span>
+      ${t.kws.length?`<div class="mp-neg mt8">${t.kws.map(k=>`<span>${esc(k.k)} <b>+${Math.round(k.d*100)}%p</b> <em>${nf(k.c)}건</em></span>`).join('')}</div>`:''}</div>`;}
   function kpiHTML(g){const m=MONR[g.pid];
     if(!g.list.length)return '<div class="mp-empty">아래 <b>판매페이지</b>에 컬리 · 쿠팡 · 네이버 주소를 넣어 리뷰부터 가져와 주세요.</div>';
     if(!m)return `<div class="mp-empty">아직 모니터링 보고서가 없어요. 리뷰를 모은 뒤 <a href="review-analyzer.html?monitor=${esc(g.pid)}">보고서 만들기</a>를 눌러 주세요.</div>`;
@@ -267,10 +279,12 @@
   function monCardHTML(g,gi){const m=MONR[g.pid],nF=g.list.filter(canFetch).length;
     // 보고서 업데이트 뒤에 새 리뷰가 들어왔으면 '업데이트 필요'
     const stale=m&&g.list.some(s=>s.last_added>0&&s.last_ingest_at&&s.last_ingest_at>(m.updated_at||m.created_at||''));
-    return `<div class="mp"><div class="mp-head"><div class="grp-info"><div class="grp-title">${esc(g.name)} <span class="grp-total">리뷰 ${nf(g.total)}건</span>${stale?'<span class="mp-badge">새 리뷰 반영 필요</span>':''}</div>
+    const dn=g.list.length?daysSince(g.lastIngest):null,old=g.list.length&&(dn==null||dn>=7);
+    const tr=trendOf(g);
+    return `<div class="mp${tr&&tr.alert?' warn':''}"><div class="mp-head"><div class="grp-info"><div class="grp-title">${esc(g.name)} <span class="grp-total">리뷰 ${nf(g.total)}건</span>${stale?'<span class="mp-badge">새 리뷰 반영 필요</span>':''}${old?`<span class="mp-badge old" title="7일 넘게 새 리뷰를 가져오지 않았어요 — 수집 + 업데이트를 눌러 주세요">${dn==null?'수집한 적 없음':dn+'일째 수집 안 함'}</span>`:''}</div>
         <div class="grp-chs">${chipsHTML(g)||'<span class="hint">판매페이지를 넣어 주세요</span>'}</div></div>
       <div class="src-btns"><button class="btn btn-sm btn-primary" data-mupd="${gi}" ${g.list.length?'':'disabled'} title="${nF?'판매페이지 '+nF+'곳에서 새 리뷰를 가져온 뒤, 보고서에 새 리뷰를 더해요':'보고서에 새 리뷰를 더해요'}">수집 + 업데이트</button>${m?`<a class="btn btn-sm" href="review-analyzer.html?monitor=${esc(g.pid)}">보고서 열기</a>`:''}<button class="btn btn-sm" data-gview="${gi}" ${g.list.length?'':'disabled'}>리뷰 보기</button><button class="btn btn-sm" data-gset="${gi}">설정</button></div></div>
-      ${kpiHTML(g)}
+      ${kpiHTML(g)}${trendHTML(g)}
       <div class="src-sub mp-foot">마지막 수집 ${g.lastIngest?esc(when(g.lastIngest)):'-'} · 보고서 ${m?esc(when(m.updated_at||m.created_at))+' 업데이트':'없음'} · ${setTag(g)}</div>
       <details class="mp-src"${g.list.length?'':' open'}><summary>판매페이지 ${g.list.length}곳</summary>
         <div class="grp-rows">${g.list.map(s=>rowHTML(s,false)).join('')}
@@ -293,7 +307,8 @@
     if(!GROUPS.length&&!(!IS_MON&&PROJS.length)){$('sum-cnt').textContent='';b.innerHTML=IS_MON?'<div class="sc-empty">아직 자사 품목이 없어요. 오른쪽 위 <b>+ 자사 품목 추가</b>를 눌러 품목과 판매페이지를 넣어 주세요.<br>리뷰 수집함에 있는 품목이라면 그 품목의 <b>설정 → 자사 제품으로 옮기기</b>를 눌러도 돼요.</div>':'<div class="sc-empty">아직 수집된 리뷰가 없어요. 위에 품목을 고르고 판매페이지 주소를 넣어 리뷰 가져오기를 눌러 보세요.</div>';return;}
     LD=await latestDates(mine);GROUPS=groupsOf();
     const nP=GROUPS.filter(g=>g.pid).length;
-    $('sum-cnt').textContent=`${IS_MON?'자사 품목':'품목'} ${nP}개 · 판매페이지 ${mine.length}개 · 리뷰 ${nf(sum(mine))}건`;
+    const nW=IS_MON?GROUPS.filter(g=>{const t=trendOf(g);return t&&t.alert;}).length:0,nOld=IS_MON?GROUPS.filter(g=>g.list.length&&(daysSince(g.lastIngest)==null||daysSince(g.lastIngest)>=7)).length:0;
+    $('sum-cnt').innerHTML=`${IS_MON?'자사 품목':'품목'} ${nP}개 · 판매페이지 ${mine.length}개 · 리뷰 ${nf(sum(mine))}건`+(nW?` · <b class="mp-warn-n">주의 ${nW}개</b>`:'')+(nOld?` · <span class="mp-old-n">7일 넘게 수집 안 함 ${nOld}개</span>`:'');
     b.innerHTML=IS_MON?GROUPS.map(monCardHTML).join(''):sourcesHTML();
     const on=(sel,fn)=>b.querySelectorAll(sel).forEach(x=>x.addEventListener('click',()=>fn(x)));
     on('[data-fetch]',x=>{const s=byId(x.dataset.fetch);startJobs([specOf(s)]);});

@@ -1030,7 +1030,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   $('kw-bg').addEventListener('click',e=>{if(e.target.id==='kw-bg')$('kw-bg').classList.remove('show');});
 
   // 저장 / 공유
-  const summaryObj=R=>({pos:R.agg.pos,neg:R.agg.neg,analyzedN:R.analyzedN,set_name:R.set_name,chanStats:R.chanStats,optStats:R.optStats,ratingAvg:R.ratingAvg,ratingN:R.ratingN,chanRating:R.chanRating,dateFrom:R.dateFrom,dateTo:R.dateTo,chanBreak:R.chanBreak,termsMap:R.termsMap,insights:R.insights||null,sentSplit:R.sentSplit||null});
+  const summaryObj=R=>({pos:R.agg.pos,neg:R.agg.neg,analyzedN:R.analyzedN,set_name:R.set_name,chanStats:R.chanStats,optStats:R.optStats,ratingAvg:R.ratingAvg,ratingN:R.ratingN,chanRating:R.chanRating,dateFrom:R.dateFrom,dateTo:R.dateTo,chanBreak:R.chanBreak,termsMap:R.termsMap,insights:R.insights||null,sentSplit:R.sentSplit||null,trend:R.trend||null});
   function defaultTitle(){return lastResult.product_name||'보고서';}
   async function saveAnalysis(title){
     const posN=lastResult.agg.pos.reduce((s,x)=>s+x.count,0),negN=lastResult.agg.neg.reduce((s,x)=>s+x.count,0);
@@ -1112,7 +1112,9 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       $('card-kw').classList.remove('off');setInfo();renderKw();
       await monLoadItems();
       monRender();
-      if(MON.report&&MON.items.length)monShowReport(false);
+      if(MON.report&&MON.items.length){const Rr=monShowReport(false);
+        // 열 때마다 추이(최근 30일 vs 이전 90일)만 오늘 기준으로 새로 저장 → 제품 모니터링의 변화 알림에 반영
+        try{const sm=Object.assign({},MON.report.summary||{},{trend:Rr.trend});sb.from('review_analyses').update({summary:sm}).eq('id',MON.report.id).then(r=>{if(!r.error)MON.report.summary=sm;});}catch(_){}}
       // 제품 모니터링의 [수집 + 업데이트]에서 넘어오면(run=1) 새 리뷰를 바로 분석
       // 조사의 [비교 보고서 만들기]에서 넘어오면 scope(새 보고서 기간)·queue(다음 품목)·done(끝나면 갈 곳)이 함께 와요
       const qs=new URLSearchParams(location.search);if(qs.get('run')==='1'){const scope=qs.get('scope')||'',queue=(qs.get('queue')||'').split(',').filter(Boolean),done=qs.get('done')||'';
@@ -1163,8 +1165,8 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       b.innerHTML=head+kwMsg+`<div class="mon-info">분석 범위 <b>${monRangeText(from,to)}</b> <button class="btn btn-sm" id="mon-scope-btn">범위 변경</button> · 분석된 리뷰 <b>${monNf(scoped.length-fresh.length)}건</b> · 마지막 업데이트 ${esc(when(R.updated_at||R.created_at))}</div>
         <div id="mon-scope-box" style="display:none;">${monPickerHTML(from,to)}<div class="mon-act"><button class="btn btn-sm btn-primary" id="mon-scope-ok">이 범위로 바꾸기</button><button class="btn btn-sm" id="mon-scope-x">취소</button></div><div class="hint">범위를 넓히면 새로 들어온 기간의 리뷰가 '새 리뷰'로 잡혀 업데이트 때 분석돼요. 좁히면 범위 밖 리뷰는 보고서에서 빠져요(분석 결과는 남아 있어서 다시 넓히면 비용 없이 돌아와요). 종료일을 비우면 오늘까지 계속 새 리뷰가 더해져요.</div></div>
         <div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk&&fresh.length?'':'disabled'}>${fresh.length?'보고서 업데이트 · 새 리뷰 '+monNf(fresh.length)+'건'+(kwOk?' · 약 '+monCost(fresh)+'원':''):'새 리뷰 없음'}</button>
-        <button class="btn btn-sm" id="mon-full" ${kwOk?'':'disabled'} title="사전을 바꿨을 때 — 범위 안 리뷰를 지금 사전으로 처음부터 다시 분석">전체 다시 분석</button><a class="btn btn-sm" href="${MON.own?'review-monitor.html':'review-sources.html'}">${MON.own?'제품 모니터링':'리뷰 수집함'}</a></div>`;
-      $('mon-go').onclick=()=>monRun({from,to,full:false});
+        <button class="btn btn-sm" id="mon-save" title="지금 보고서를 그대로 한 부 보고서 보관함에 저장 — 분기 보고·회의용">보관함에 저장</button><button class="btn btn-sm" id="mon-full" ${kwOk?'':'disabled'} title="사전을 바꿨을 때 — 범위 안 리뷰를 지금 사전으로 처음부터 다시 분석">전체 다시 분석</button><a class="btn btn-sm" href="${MON.own?'review-monitor.html':'review-sources.html'}">${MON.own?'제품 모니터링':'리뷰 수집함'}</a></div>`;
+      $('mon-go').onclick=()=>monRun({from,to,full:false});$('mon-save').onclick=monSaveCopy;
       $('mon-full').onclick=()=>{if(!confirm(`범위 안 리뷰 ${monNf(scoped.length)}건을 지금 사전으로 처음부터 다시 분석할까요?\n예상 비용 약 ${monCost(scoped)}원`))return;monRun({from,to,full:true});};
       $('mon-scope-btn').onclick=()=>{const box=$('mon-scope-box');box.style.display=box.style.display==='none'?'block':'none';if(box.style.display==='block'&&!box._b){box._b=1;const getR=monBindPicker();
         $('mon-scope-ok').onclick=async()=>{const g=getR(),nf=g.from||null,nt=g.to||null;const{error}=await sb.from('review_analyses').update({scope_from:nf,scope_to:nt}).eq('id',R.id);if(error){alert('범위 변경 실패: '+error.message+(/scope_to/.test(error.message)?' (관리자: SQL 실행 필요)':''));return;}
@@ -1210,6 +1212,30 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       return true;
     }catch(e){alert('모니터링 분석 실패: '+(e.message||e));monRender();return false;}finally{$('mon-pw').style.display='none';usageEnd();}
   }
+  // 추이: 최근 30일 vs 그 전 90일의 부정 언급률·부정 키워드 (제품 모니터링 첫 화면의 '변화 알림'에 씀)
+  function monTrend(list,its){const ymd=d=>d.toISOString().slice(0,10),now=new Date(),d0=ymd(new Date(now-30*864e5)),d1=ymd(new Date(now-120*864e5));
+    const win=r=>!r.hasContent||!r.date?null:r.date>=d0?'recent':r.date>=d1?'prev':null;
+    const W={recent:{n:0,neg:0,kw:{}},prev:{n:0,neg:0,kw:{}}},byRow={};list.forEach(r=>{const w=win(r);if(w){W[w].n++;byRow[r.row_no]=w;}});
+    const seen=new Set(),negRow=new Set();its.forEach(i=>{if(i.polarity!=='neg')return;const w=byRow[i.row_no];if(!w)return;negRow.add(i.row_no);const k=i.row_no+'|'+i.keyword;if(seen.has(k))return;seen.add(k);W[w].kw[i.keyword]=(W[w].kw[i.keyword]||0)+1;});
+    negRow.forEach(n=>{W[byRow[n]].neg++;});
+    const top=o=>Object.fromEntries(Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,20));W.recent.kw=top(W.recent.kw);W.prev.kw=top(W.prev.kw);
+    return {asOf:ymd(now),recent:W.recent,prev:W.prev};}
+  // [보관함에 저장]: 모니터링 보고서를 지금 상태 그대로 일반 보고서로 한 부 저장 (보관함에서 열람·공유·비교)
+  async function monSaveCopy(){
+    const R=lastResult;if(!R||!MON||!MON.report){flash('저장할 보고서가 없어요');return;}
+    const d=new Date(),dt=d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');
+    const title=prompt('보관함에 저장할 이름 (예: 2026년 4분기 보고)',MON.name+' · '+dt+' 기준');if(!title)return;
+    const btn=$('mon-save');if(btn)btn.disabled=true;flash('저장 중...');
+    try{const posN=R.agg.pos.reduce((a,x)=>a+x.count,0),negN=R.agg.neg.reduce((a,x)=>a+x.count,0);
+      const{data:ins,error}=await sb.from('review_analyses').insert({user_id:me.id,title:title.trim(),product_id:MON.pid,product_name:MON.name,channel:MON.report.channel||R.channel,review_count:R.review_count,pos_count:posN,neg_count:negN,summary:summaryObj(R),model:MON.report.model||API.model}).select('id').single();
+      if(error)throw error;
+      const mc=n=>{const m=(R.rowMeta||{})[n]||{};return{channel:m.channel||null,rating:(m.rating!=null?m.rating:null),review_date:m.date||null,purchase_option:m.option||null};};
+      const rows=R.items.map(it=>Object.assign({analysis_id:ins.id,row_no:it.row_no,polarity:it.polarity,keyword:it.keyword,review_text:rowText[it.row_no]||null},mc(it.row_no)))
+        .concat(((R.sentRows||{}).none||[]).map(n=>Object.assign({analysis_id:ins.id,row_no:n,polarity:'none',keyword:null,review_text:rowText[n]||null},mc(n))));
+      let drop=[];const put=async part=>{for(let t=0;t<5;t++){const body=drop.length?part.map(r=>{const c=Object.assign({},r);drop.forEach(k=>delete c[k]);return c;}):part;const{error:e}=await sb.from('review_analysis_items').insert(body);if(!e)return;const m=(e.message||'').match(/'([a-z_]+)' column/);if(m&&['purchase_option','review_date','channel','rating'].includes(m[1])&&!drop.includes(m[1])){drop.push(m[1]);continue;}throw e;}};
+      for(let i=0;i<rows.length;i+=500){await put(rows.slice(i,i+500));flash('저장 중... '+monNf(Math.min(rows.length,i+500))+'/'+monNf(rows.length));}
+      flash('✓ 보관함에 저장했어요 — "'+title.trim()+'"');
+    }catch(e){alert('보관함 저장 실패: '+(e.message||e));}finally{if(btn)btn.disabled=false;}}
   // 보고서 = 분석된 리뷰 전체로 다시 집계 (aggregate는 전역 reviews 기준)
   function monShowReport(fresh){
     const from=(MON.report&&MON.report.scope_from)||'',to=(MON.report&&MON.report.scope_to)||'';
@@ -1218,6 +1244,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
     const its=MON.items.filter(i=>(i.polarity==='pos'||i.polarity==='neg')&&inR.has(i.row_no)).map(i=>({row_no:i.row_no,polarity:i.polarity,keyword:i.keyword}));
     const R=aggregate(its,reviews.filter(r=>r.hasContent).length,MON.pid);
     R.product_name=MON.name;R.review_count=reviews.length;R.set_name=currentSet.name||'';
+    R.trend=monTrend(reviews,its);
     const s=(MON.report&&MON.report.summary)||{};if(!fresh&&s.insights)R.insights=s.insights;
     R._live=true;lastResult=R;lastSavedId=MON.report.id;lastSavedTitle=MON.report.title;unclsSug=null;
     const snap=reviews.slice();curRaw=()=>monTSV(snap);
@@ -1262,7 +1289,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.39.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.40.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
