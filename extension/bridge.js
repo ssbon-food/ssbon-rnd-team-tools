@@ -28,5 +28,12 @@
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg && msg.__toPage) toPage(msg.payload);
   });
-  toPage({ type: 'ready', version: VERSION });
+  // 자동 업데이트(사용자 스크립트 허용) 상태를 페이지에 알려요
+  const sendStatus = () => chrome.runtime.sendMessage({ type: 'status' }, (r) => {
+    if (chrome.runtime.lastError || !r) { toPage({ type: 'ready', version: VERSION }); return; }
+    try { document.documentElement.dataset.ssbonAuto = r.auto ? '1' : '0'; } catch (e) {}
+    toPage({ type: 'ready', version: VERSION, auto: !!r.auto });
+  });
+  sendStatus();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sendStatus(); });
 })();

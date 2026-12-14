@@ -24,6 +24,30 @@ function parseUrl(raw) {
   return null;
 }
 
+// ===== 추출 코드 자동 업데이트 =====
+// '사용자 스크립트 허용'이 켜져 있으면 업무도구 사이트에서 최신 추출 코드를 받아 실행해요.
+// (꺼져 있거나 받지 못하면 확장 프로그램에 들어 있는 코드로 실행)
+const CODE_BASE = 'https://ssbon-food.github.io/ssbon-rnd-team-tools/extension/';
+function userScriptsOn() {
+  try { return !!(chrome.userScripts && typeof chrome.userScripts.execute === 'function'); } catch (e) { return false; }
+}
+async function fetchCode(path) {
+  const r = await fetch(CODE_BASE + path + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.text();
+}
+async function injectExtractor(tabId, key) {
+  if (userScriptsOn()) {
+    try {
+      const [c1, c2] = await Promise.all([fetchCode('extractors/common.js'), fetchCode(EXTRACTORS[key])]);
+      await chrome.userScripts.execute({ target: { tabId }, world: 'MAIN', js: [{ code: c1 }, { code: c2 }] });
+      return 'remote';
+    } catch (e) { console.warn('최신 추출 코드 실행 실패 — 내장 코드 사용', e); }
+  }
+  await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', files: ['extractors/common.js', EXTRACTORS[key]] });
+  return 'bundled';
+}
+
 const queue = [];
 let running = null;
 
@@ -56,7 +80,7 @@ async function runJob(job) {
     await sleep(info.key === 'naver' ? 2500 : 1000);
     const target = { tabId: tab.id };
     await chrome.scripting.executeScript({ target, files: ['relay.js'] });
-    await chrome.scripting.executeScript({ target, world: 'MAIN', files: ['extractors/common.js', EXTRACTORS[info.key]] });
+    job.codeFrom = await injectExtractor(tab.id, info.key);
     toPage(job, { type: 'progress', text: info.channel + ' 리뷰 가져오는 중...', pct: 0, count: 0 });
     const [res] = await chrome.scripting.executeScript({
       target,
@@ -95,6 +119,7 @@ async function pump() {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !msg.type) return;
+  if (msg.type === 'status') { sendResponse({ version: chrome.runtime.getManifest().version, auto: userScriptsOn() }); return; }
   if (msg.type === 'extract') {
     const info = parseUrl(msg.url);
     if (!info) { sendResponse({ error: '지원하지 않는 주소예요. 컬리·쿠팡·네이버(스마트스토어·브랜드스토어) 상품 페이지 주소를 넣어 주세요.' }); return; }
