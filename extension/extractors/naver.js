@@ -258,28 +258,9 @@ window.__ssbonExtract = async (opts) => {
     if (!opened) { diag.push('리뷰 전체보기 버튼을 못 찾음'); return null; }
     const waitResp = async (ms, cond) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(250); } return cond(); };
     await sleep(1500);
-    // 정렬 맞추기 (최신순/랭킹순) — 드롭다운이면 먼저 열고, 실제 마우스처럼 눌러요
-    const press = (el) => {
-      const t = el.closest('button,a,li,label,[role="option"],[role="button"],[role="tab"],[role="radio"]') || el;
-      try { t.scrollIntoView({ block: 'center' }); } catch (e) {}
-      for (const tp of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) t.dispatchEvent(new MouseEvent(tp, { bubbles: true, cancelable: true, view: window }));
-    };
-    const SORT_ANY = /^(랭킹순|추천순|최신순|평점\s*높은\s*순|평점\s*낮은\s*순|리뷰\s*랭킹순)\s*[▼▾⌄∨]?$/;
-    const want = sortType === 'REVIEW_CREATE_DATE_DESC' ? /^최신순$/ : /^(랭킹순|추천순|리뷰\s*랭킹순)$/;
-    await waitResp(8000, () => curSort !== '');
-    for (let t = 0; t < 3 && !st(sortType).pages.size; t++) {
-      if (curSort === sortType && st(sortType).pages.size) break;
-      let el = byText(want).pop();
-      if (!el || t > 0) { const cur = byText(SORT_ANY).pop(); if (cur) { press(cur); await sleep(600); } el = byText(want).pop(); }
-      if (el) { press(el); U.report((sortType === 'REVIEW_CREATE_DATE_DESC' ? '최신순' : '랭킹순') + '으로 바꾸는 중...', 0, 0); }
-      await waitResp(5000, () => st(sortType).pages.size > 0);
-    }
-    if (!st(sortType).pages.size) {
-      // 정렬을 못 바꿨어도 '전체' 가져오기라면 지금 정렬로 끝까지 모으면 돼요
-      if (!since && !(target > 0) && curSort && st(curSort).pages.size) { useSort = curSort; diag.push('정렬 변경 실패 — ' + curSort + ' 순서로 수집'); }
-      else { diag.push('정렬을 바꾸지 못함 (지금 ' + (curSort || '없음') + ', 정렬 버튼 후보: ' + byText(SORT_ANY).map((e) => e.tagName + ':' + e.textContent.trim()).slice(0, 4).join(', ') + ')'); return null; }
-    }
-
+    // 1) 빠른 수집 먼저: 전체보기 요청의 인증 값만 받으면 정렬은 요청에 직접 넣어요 (정렬 버튼 안 눌러도 됨)
+    await waitResp(8000, () => !!window.__nvLastReq);
+    useSort = sortType;
     // ===== 빠른 수집: 페이지가 보낸 인증 헤더(X-Client-Rtk 등)를 붙여 한 번에 100개씩 =====
     const fastCollect = async () => {
       const req = window.__nvLastReq;
@@ -350,7 +331,33 @@ window.__ssbonExtract = async (opts) => {
       return { items, warning };
     };
     const fastRes = await fastCollect();
-    if (fastRes) { if (useSort !== sortType && !fastRes.warning) fastRes.warning = '정렬을 바꾸지 못해 기본 정렬로 모았어요 (리뷰는 전부 같아요).'; return fastRes; }
+    if (fastRes) { return fastRes; }
+    // 2) 안 되면 화면에서 정렬을 바꾸고 스크롤
+    // 정렬 맞추기 (최신순/랭킹순) — 드롭다운이면 먼저 열고, 실제 마우스처럼 눌러요
+    const press = (el) => {
+      const t = el.closest('button,a,li,label,[role="option"],[role="button"],[role="tab"],[role="radio"]') || el;
+      try { t.scrollIntoView({ block: 'center' }); } catch (e) {}
+      for (const tp of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) t.dispatchEvent(new MouseEvent(tp, { bubbles: true, cancelable: true, view: window }));
+    };
+    const SORT_ANY = /(랭킹순|추천순|최신순|평점\s*높은\s*순|평점\s*낮은\s*순)/;
+    const want = sortType === 'REVIEW_CREATE_DATE_DESC' ? /최신순/ : /(랭킹순|추천순)/;
+    // 정렬 글자가 들어 있는 가장 작은(안쪽) 요소들 — 화면 낭독기용 숨은 글자가 붙어 있어도 찾아요
+    const sortEls = (re) => [...document.querySelectorAll('a,button,li,span,label,[role="button"],[role="tab"],[role="option"],[role="radio"]')]
+      .filter((e) => visible(e) && re.test(e.textContent || '') && (e.textContent || '').trim().length <= 16 && ![...e.children].some((c) => re.test(c.textContent || '') && (c.textContent || '').trim().length <= 16));
+    await waitResp(8000, () => curSort !== '');
+    for (let t = 0; t < 3 && !st(sortType).pages.size; t++) {
+      if (curSort === sortType && st(sortType).pages.size) break;
+      let el = sortEls(want).pop();
+      if (!el || t > 0) { const cur = sortEls(SORT_ANY).pop(); if (cur) { press(cur); await sleep(600); } el = sortEls(want).pop(); }
+      if (el) { press(el); U.report((sortType === 'REVIEW_CREATE_DATE_DESC' ? '최신순' : '랭킹순') + '으로 바꾸는 중...', 0, 0); }
+      await waitResp(5000, () => st(sortType).pages.size > 0);
+    }
+    if (!st(sortType).pages.size) {
+      // 정렬을 못 바꿨어도 '전체' 가져오기라면 지금 정렬로 끝까지 모으면 돼요
+      if (curSort && st(curSort).pages.size) { useSort = curSort; diag.push('정렬 변경 실패 — ' + curSort + ' 순서로 전체 수집'); }
+      else { diag.push('정렬을 바꾸지 못함 (지금 ' + (curSort || '없음') + ', 정렬 버튼 후보: ' + sortEls(SORT_ANY).map((e) => e.tagName + ':' + e.textContent.trim()).slice(0, 4).join(', ') + ')'); return null; }
+    }
+
     // 스크롤할 영역 찾기 (리뷰 목록이 들어 있는, 스크롤되는 가장 큰 영역)
     const scroller = () => {
       const c = [...document.querySelectorAll('div,section,ul')].filter((e) => visible(e) && e.scrollHeight > e.clientHeight + 80 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
@@ -362,7 +369,7 @@ window.__ssbonExtract = async (opts) => {
     let stall = 0, warning = '';
     while (!P().isLast && stall < 5) {
       if (target > 0 && count() >= target) break;
-      if (since && oldest() && oldest() < since) break;
+      if (since && useSort === 'REVIEW_CREATE_DATE_DESC' && oldest() && oldest() < since) break;
       const before = P().pages.size;
       const sc = scroller();
       sc.scrollTop = sc.scrollHeight; sc.dispatchEvent(new Event('scroll'));
