@@ -25,8 +25,10 @@ window.__ssbonExtract = async (opts) => {
     if (!clientVer) { const vm = document.documentElement.innerHTML.match(/20[2-9]\d{11}/); if (vm) clientVer = vm[0]; }
     return async (page) => {
       const body = Object.assign({}, c.payload, { page, pageSize: 20, reviewSearchSortType: sortType });
-      const hd = Object.assign({ accept: 'application/json, text/plain, */*', 'content-type': 'application/json' }, capHeaders);
-      if (clientVer) hd['x-client-version'] = clientVer;
+      const hd = Object.assign({}, capHeaders);
+      if (!Object.keys(hd).some((k) => /^content-type$/i.test(k))) hd['Content-Type'] = 'application/json';
+      if (!Object.keys(hd).some((k) => /^accept$/i.test(k))) hd.Accept = 'application/json, text/plain, */*';
+      if (clientVer && !Object.keys(hd).some((k) => /^x-client-version$/i.test(k))) hd['x-client-version'] = clientVer;
       for (let retries = 0; retries < 5; retries++) {
         let r;
         const ac = new AbortController(); const to = setTimeout(() => ac.abort(), quick ? 10000 : 20000);
@@ -186,6 +188,8 @@ window.__ssbonExtract = async (opts) => {
 
   // ===== 화면 방식: '리뷰 전체보기' 창을 실제로 스크롤하며 페이지가 받아오는 응답을 모아요 =====
   // (요청을 직접 흉내 내지 않아 네이버가 막지 않아요. 사람이 보는 속도로 천천히 진행)
+  const hasAuth = (h) => !!h && Object.keys(h).some((k) => /^x-client-rtk$/i.test(k));
+  const keepReq = (r) => { const o = window.__nvLastReq; if (!o || hasAuth(r.headers) || !hasAuth(o.headers)) window.__nvLastReq = r; };
   const uiCollect = async () => {
     const bySort = {}; let useSort = sortType, curSort = '';
     const st = (k) => (bySort[k] = bySort[k] || { pages: new Map(), isLast: false, totalPg: 0, totalEl: 0 });
@@ -214,7 +218,7 @@ window.__ssbonExtract = async (opts) => {
             bodyP.then((b) => {
               if (!b) return;
               const pl = JSON.parse(b);
-              if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(u)) window.__nvLastReq = { url: u, payload: pl, headers: hdrs };
+              if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(u)) keepReq({ url: u, payload: pl, headers: hdrs });
               return p.then((r) => r.clone().json()).then((j) => window.__nvOnResp && window.__nvOnResp(pl, j));
             }).catch(() => {});
           }
@@ -229,7 +233,7 @@ window.__ssbonExtract = async (opts) => {
         try {
           if (String(this._u2 || '').includes('/reviews/query-pages') && !/photo|video/i.test(String(this._u2)) && b) {
             const pl = JSON.parse(b), x = this;
-            if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(String(x._u2))) window.__nvLastReq = { url: String(x._u2), payload: pl, headers: x._h2 || {} };
+            if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(String(x._u2))) keepReq({ url: String(x._u2), payload: pl, headers: x._h2 || {} });
             x.addEventListener('load', () => { try { window.__nvOnResp && window.__nvOnResp(pl, JSON.parse(x.responseText)); } catch (e) {} });
           }
         } catch (e) {}
@@ -239,13 +243,16 @@ window.__ssbonExtract = async (opts) => {
     window.__nvOnResp = onResp;
     const visible = (e) => !!(e && (e.offsetParent || e.getClientRects().length));
     const byText = (re) => [...document.querySelectorAll('a,button,[role="button"],[role="tab"],li,span')].filter((e) => visible(e) && re.test((e.textContent || '').trim()) && (e.textContent || '').trim().length < 20);
-    U.needFocus();
-    await sleep(800);
+    // 뒤쪽 탭 그대로 먼저 해 보고, 리뷰 요청이 안 잡히면 그때 탭을 잠깐 앞으로 꺼내요
+    let focused = false;
     // 리뷰 탭 → 리뷰 전체보기
     const openAll = async () => {
-      for (let t = 0; t < 12; t++) {
+      for (let t = 0; t < 16; t++) {
+        if (!focused && t === 5) { focused = true; U.needFocus(); await sleep(800); }
         const btn = byText(/^리뷰\s*전체\s*보기/)[0];
         if (btn) { try { btn.scrollIntoView({ block: 'center' }); } catch (e) {} window.__nvLastReq = null; btn.click(); return true; } // 판매페이지 미리보기 요청은 버리고 전체보기 요청만
+        // 전체보기 버튼이 없는 페이지(스마트스토어)는 리뷰 목록 요청의 인증 값이 잡히면 바로 진행
+        if (t >= 3 && window.__nvLastReq && hasAuth(window.__nvLastReq.headers)) return false;
         const tab = byText(/^리뷰\s*[\(\d]?[\d,\.)만천]*\)?$/)[0];
         if (tab && t % 3 === 0) tab.click();
         window.scrollBy(0, Math.round(window.innerHeight * 0.8));
@@ -255,7 +262,11 @@ window.__ssbonExtract = async (opts) => {
     };
     U.report('리뷰 전체보기 여는 중...', 0, 0);
     const opened = await openAll();
-    if (!opened) { diag.push('리뷰 전체보기 버튼을 못 찾음'); return null; }
+    // 스마트스토어처럼 '리뷰 전체보기'가 없으면, 리뷰 탭이 보낸 요청의 인증 값으로 빠른 수집
+    if (!opened) {
+      const t0 = Date.now(); while (!window.__nvLastReq && Date.now() - t0 < 6000) await sleep(250);
+      if (!window.__nvLastReq) { diag.push('리뷰 전체보기 버튼·리뷰 목록 요청을 못 찾음'); return null; }
+    }
     const waitResp = async (ms, cond) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(250); } return cond(); };
     await sleep(1500);
     // 1) 빠른 수집 먼저: 전체보기 요청의 인증 값만 받으면 정렬은 요청에 직접 넣어요 (정렬 버튼 안 눌러도 됨)
@@ -390,10 +401,10 @@ window.__ssbonExtract = async (opts) => {
   };
 
   // 브랜드스토어: '리뷰 전체보기' 창을 스크롤하는 화면 방식 (직접 요청은 몇 페이지 뒤 막힘)
-  // 스마트스토어: 페이지 안 번호로 직접 요청 → 안 되면 리뷰 탭 요청 캡처 → 그래도 안 되면 화면 방식
+  // 스마트스토어: 리뷰 탭 요청의 인증 값으로 빠른 수집 → 안 되면 페이지 안 번호로 직접 → 예전 캡처
   let uiRes = null;
   if (isBrandStore) uiRes = await uiCollect();
-  else { await htmlRoute(); if (!callPage) await captureRoute(); if (!callPage && !weak) uiRes = await uiCollect(); }
+  else { uiRes = await uiCollect(); if (!uiRes) await htmlRoute(); if (!uiRes && !callPage) await captureRoute(); } // 직접 요청은 2~3페이지 뒤 막혀서 화면 인증 값 방식을 먼저
   if (!uiRes && !callPage && weak) { callPage = weak.call; first = weak.j; }
   if (!uiRes && !callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
 
