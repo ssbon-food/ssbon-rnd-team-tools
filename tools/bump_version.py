@@ -10,6 +10,7 @@ n = 0
 for fn in glob.glob('*.html'):
     s = open(fn, encoding='utf-8').read()
     s2, k = re.subn(r"var BUILD='[^']*'", f"var BUILD='{ver}'", s)
+    s2 = re.sub(r"(review-collect\.(?:js|css))\?v=[^\"']*", lambda m: m.group(1) + '?v=' + ver, s2)
     if k:
         open(fn, 'w', encoding='utf-8').write(s2); n += 1
 print(f'version {ver}: version.json + {n} pages')
