@@ -65,7 +65,7 @@ async function runJob(job) {
         try {
           if (typeof window.__ssbonExtract !== 'function') return { ok: false, error: '추출 코드를 불러오지 못했어요.' };
           const x = await window.__ssbonExtract(o);
-          return { ok: true, productName: x.productName, rows: x.rows };
+          return { ok: true, productName: x.productName, rows: x.rows, warning: x.warning || '' };
         } catch (e) {
           return { ok: false, error: String((e && e.message) || e) };
         }
@@ -75,7 +75,7 @@ async function runJob(job) {
     const r = res && res.result;
     if (!r) throw new Error(job.cancelled ? '취소했어요.' : '판매페이지 탭이 닫혀서 멈췄어요.');
     if (!r.ok) throw new Error(r.error || '알 수 없는 오류');
-    toPage(job, { type: 'done', channel: info.channel, url: info.url, productName: r.productName || '', rows: r.rows || [] });
+    toPage(job, { type: 'done', channel: info.channel, url: info.url, productName: r.productName || '', rows: r.rows || [], warning: r.warning || '' });
   } catch (e) {
     toPage(job, { type: 'error', error: job.cancelled ? '취소했어요.' : String((e && e.message) || e) });
   } finally {
