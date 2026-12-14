@@ -113,7 +113,7 @@
 body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{display:none;}
 #mon-card .mon-stat{display:flex;gap:6px;flex-wrap:wrap;align-items:center;} #mon-card .ch-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--t-g700);} #mon-card .ch-chip b{color:var(--t-g900);}
 #mon-card .mon-warn{margin-top:10px;font-size:12.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:9px 12px;line-height:1.6;}
-#mon-card .mon-q{margin-top:12px;font-size:13px;color:var(--t-g800);} #mon-card .mon-info{margin-top:10px;font-size:13px;color:var(--t-g700);}
+#mon-card .mon-chain{margin-bottom:10px;font-size:13px;font-weight:600;color:#1b64da;background:#e8f3ff;border-radius:10px;padding:10px 12px;} #mon-card .mon-q{margin-top:12px;font-size:13px;color:var(--t-g800);} #mon-card .mon-info{margin-top:10px;font-size:13px;color:var(--t-g700);}
 #mon-card .mon-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;} #mon-card .mon-opt{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;font-size:13px;} #mon-card .mon-opt span{color:var(--t-g600);font-size:12px;} #mon-card .mon-opt:has(input:checked){border-color:var(--accent);background:var(--t-blue-50);}
 #mon-card .mon-pick{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafbfc;} #mon-card .mon-chips{display:flex;gap:6px;flex-wrap:wrap;}
 #mon-card .mon-chip{font-family:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--t-g700);cursor:pointer;} #mon-card .mon-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;}
@@ -174,8 +174,10 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
 
     <div class="card" id="mon-card" style="display:none;">
       <div class="card-title"><span id="mon-title">모니터링 보고서</span></div>
+      <div id="mon-chain" class="mon-chain" style="display:none;"></div>
       <div id="mon-body"></div>
       <div id="mon-pw" style="display:none;margin-top:10px;"><div class="progress" id="mon-prog" style="display:block;"></div><div class="pbar"><span id="mon-bar"></span></div></div>
+      <div class="err" id="mon-err"></div>
     </div>
 
     <!-- ① 설정 & 리뷰 입력 -->
@@ -654,7 +656,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       try{await saveAnalysis(defaultTitle());flash('✓ 분석 완료 — 보고서가 보관함에 자동 저장됨');}catch(se){flash('분석 완료 (자동 저장 실패: '+(se.message||se)+')');}
     }catch(e){prog.style.display='none';$('progwrap').style.display='none';showErr(e.message||String(e));}finally{btn.disabled=false;usageEnd();}
   }
-  function showErr(m){const el=$('error');el.textContent='⚠ '+m;el.style.display='block';}
+  function showErr(m){const el=$(document.body.classList.contains('mon-mode')&&$('mon-err')?'mon-err':'error');el.textContent='⚠ '+m;el.style.display='block';}
   function aggregate(items,analyzedN,pid){
     const seen=new Set(),uniq=[];items.forEach(it=>{const k=it.row_no+'|'+it.polarity+'|'+it.keyword;if(!seen.has(k)){seen.add(k);uniq.push(it);}});
     const rowMeta={};reviews.forEach(r=>{rowMeta[r.row_no]={channel:r.channel||'',date:r.date||'',option:r.option||'',rating:(r.rating!=null?r.rating:null)};});
@@ -1112,11 +1114,19 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       monRender();
       if(MON.report&&MON.items.length)monShowReport(false);
       // 제품 모니터링의 [수집 + 업데이트]에서 넘어오면(run=1) 새 리뷰를 바로 분석
-      const qs=new URLSearchParams(location.search);if(qs.get('run')==='1'){qs.delete('run');history.replaceState(null,'',location.pathname+'?'+qs.toString());
-        if(!MON.report||!MON.items.length)flash('처음 보고서예요 — 넣을 기간을 고르고 보고서 만들기를 눌러 주세요');
-        else if(!(posKw.length+negKw.length))flash('키워드 사전을 먼저 연결해 주세요');
+      // 조사의 [비교 보고서 만들기]에서 넘어오면 scope(새 보고서 기간)·queue(다음 품목)·done(끝나면 갈 곳)이 함께 와요
+      const qs=new URLSearchParams(location.search);if(qs.get('run')==='1'){const scope=qs.get('scope')||'',queue=(qs.get('queue')||'').split(',').filter(Boolean),done=qs.get('done')||'';
+        qs.delete('run');history.replaceState(null,'',location.pathname+'?'+qs.toString());
+        const chain=queue.length||done;if(chain){const c=$('mon-chain');c.style.display='block';c.textContent='조사 비교 보고서 준비 중 — 이 품목 다음에 '+(queue.length?queue.length+'개 품목을 더 분석한 뒤 ':'')+'비교 화면으로 넘어가요. 창을 닫지 마세요.';}
+        const next=()=>{if(queue.length){const q=new URLSearchParams({monitor:queue[0],run:'1'});if(scope)q.set('scope',scope);if(queue.length>1)q.set('queue',queue.slice(1).join(','));if(done)q.set('done',done);location.href='review-analyzer.html?'+q.toString();}else if(done&&/^review-compare\.html\?/.test(done))location.href=done;};
+        const stopMsg=m=>{flash(m);if(chain)showErr('비교 보고서 만들기를 멈췄어요 — '+MON.name+': '+m+(queue.length?'\n남은 품목은 리뷰 수집함에서 다시 비교 보고서 만들기를 눌러 주세요.':''));};
+        if(!(posKw.length+negKw.length))stopMsg('키워드 사전을 먼저 연결해 주세요');
+        else if(!MON.report||!MON.items.length){
+          if(!scope)flash('처음 보고서예요 — 넣을 기간을 고르고 보고서 만들기를 눌러 주세요');
+          else{const from=monScopeFrom(scope);if(!MON.all.some(r=>monInScope(r,from,'')))stopMsg('이 기간에 분석할 리뷰가 없어요');else if(await monRun({from,to:'',full:true}))next();}}
         else{const R0=MON.report,fr=MON.all.filter(r=>monInScope(r,R0.scope_from||'',R0.scope_to||'')&&!MON.analyzed.has(r.row_no));
-          if(fr.length)monRun({from:R0.scope_from||'',to:R0.scope_to||'',full:false});else flash('새 리뷰가 없어요 — 보고서가 최신이에요');}}
+          if(fr.length){if(await monRun({from:R0.scope_from||'',to:R0.scope_to||'',full:false}))next();}else{flash('새 리뷰가 없어요 — 보고서가 최신이에요');if(chain)setTimeout(next,700);}}
+        }
     }catch(e){$('mon-body').innerHTML='<div class="sc-empty">불러오기 실패: '+esc(e.message||String(e))+(/kind|scope_from|column/i.test(e.message||'')?' (관리자: db/review_monitor.sql 실행 필요)':'')+'</div>';}
   }
   // 사전을 고르거나 저장하면 이 품목의 판매페이지에 연결
@@ -1164,11 +1174,11 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
     }
   }
   async function monRun(o){
-    if(!(posKw.length+negKw.length)){flash('키워드 사전을 먼저 준비하세요');return;}
-    if(!(await getApiKey())){flash(noKeyMsg());return;}
+    if(!(posKw.length+negKw.length)){flash('키워드 사전을 먼저 준비하세요');return false;}
+    if(!(await getApiKey())){flash(noKeyMsg());return false;}
     const scoped=MON.all.filter(r=>monInScope(r,o.from,o.to));
     const targets=o.full?scoped:scoped.filter(r=>!MON.analyzed.has(r.row_no));
-    if(!targets.length){flash('분석할 새 리뷰가 없어요');return;}
+    if(!targets.length){flash('분석할 새 리뷰가 없어요');return false;}
     const prog=$('mon-prog'),bar=$('mon-bar');$('mon-pw').style.display='block';bar.style.width='0%';
     document.querySelectorAll('#mon-go,#mon-full').forEach(x=>{x.disabled=true;});
     usageStart('모니터링 분석',MON.name+' · 리뷰 '+targets.length+'건');
@@ -1197,7 +1207,8 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       monRender();
       flash('✓ '+(o.full?'보고서를 만들었어요':'새 리뷰 '+monNf(targets.length)+'건을 더했어요')+(failedRows.size?' · '+monNf(failedRows.size)+'건은 다음 업데이트 때 다시 분석':''));
       if(errors.length)showErr('일부 리뷰를 분석하지 못했어요('+errors.length+'묶음). 다음 업데이트 때 다시 분석돼요.');
-    }catch(e){alert('모니터링 분석 실패: '+(e.message||e));monRender();}finally{$('mon-pw').style.display='none';usageEnd();}
+      return true;
+    }catch(e){alert('모니터링 분석 실패: '+(e.message||e));monRender();return false;}finally{$('mon-pw').style.display='none';usageEnd();}
   }
   // 보고서 = 분석된 리뷰 전체로 다시 집계 (aggregate는 전역 reviews 기준)
   function monShowReport(fresh){
@@ -1251,7 +1262,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.38.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.39.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
