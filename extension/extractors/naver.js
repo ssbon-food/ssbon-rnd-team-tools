@@ -299,7 +299,7 @@ window.__ssbonExtract = async (opts) => {
           try {
             const r = await fetch(url, { method: 'POST', headers: H, credentials: 'include', signal: ac.signal, body: JSON.stringify(Object.assign({}, req.payload, { page, pageSize: size, reviewSearchSortType: useSort })) });
             clearTimeout(to);
-            if (r.status === 429) { err = 'HTTP 429'; U.report('요청 제한 — 잠시 기다리는 중...', null, null); await sleep(4000 + t * 4000); continue; }
+            if (r.status === 429) { err = 'HTTP 429'; U.report('요청 제한 — 잠시 기다리는 중...', null, null); await sleep(3000 + t * 3000); if (t >= 1) return { err }; continue; }
             if (!r.ok) return { err: 'HTTP ' + r.status };
             const j = await r.json();
             if (j && Array.isArray(j.contents)) return { j };
@@ -319,20 +319,34 @@ window.__ssbonExtract = async (opts) => {
         if (!r1.j) { diag.push('빠른 수집 안 됨(' + r1.err + ')'); return null; }
       }
       const totalPages = r1.j.totalPages || Math.ceil((tot || 0) / size) || 1;
-      const items = [...r1.j.contents];
-      const done = () => (target > 0 && items.length >= target) || (since && items.length && U.ymd(items[items.length - 1].createDate) < since);
-      U.report('1/' + totalPages + '페이지 · 누적 ' + items.length + '건 (' + size + '개씩)', Math.round(100 / totalPages), items.length);
-      let warning = '', pg = 2;
-      for (; pg <= totalPages && !done() && r1.j.last !== true; pg++) {
-        await sleep(500 + Math.random() * 400);
-        let r = await call(pg, size);
-        if (!r.j) { U.report(pg + '페이지에서 막혀 10초 쉬는 중...', null, null); await sleep(10000); r = await call(pg, size); }
-        if (!r.j) { warning = pg + '페이지에서 멈췄어요 (' + r.err + '). 전체 ' + (tot ? tot.toLocaleString('ko-KR') + '건 중 ' : '') + items.length + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.'; break; }
-        if (!r.j.contents.length) break;
-        items.push(...r.j.contents);
-        U.report(pg + '/' + totalPages + '페이지 · 누적 ' + items.length + '건 (' + size + '개씩)', Math.round(pg / totalPages * 100), items.length);
-        if (r.j.last === true) break;
-      }
+      // 여러 페이지를 동시에 요청해요 (429가 나면 잠시 쉬고 동시 요청 수를 줄여요)
+      const got = new Map([[1, r1.j.contents]]);
+      let conc = size >= 100 ? 2 : 3, running = 0, next = 2, stop = !!r1.j.last, warning = '', pauseUntil = 0, failAt = 0;
+      const contiguous = () => { const out = []; for (let k = 1; got.has(k); k++) out.push(...got.get(k)); return out; };
+      const doneNow = () => { const it = contiguous(); return (target > 0 && it.length >= target) || (since && it.length && U.ymd(it[it.length - 1].createDate) < since); };
+      const show = () => { const n = contiguous().length; U.report(got.size + '/' + totalPages + '페이지 · 누적 ' + n + '건 (' + size + '개씩 · ' + conc + '개 동시)', Math.round(got.size / totalPages * 100), n); };
+      show();
+      const worker = async () => {
+        while (!stop) {
+          if (running >= conc) { await sleep(200); continue; }
+          const pg = next;
+          if (pg > totalPages) return;
+          next++; running++;
+          const wait = pauseUntil - Date.now(); if (wait > 0) await sleep(wait);
+          let r = await call(pg, size);
+          if (!r.j && r.err === 'HTTP 429') { conc = Math.max(1, conc - 1); pauseUntil = Date.now() + 5000; }
+          if (!r.j) { await sleep(6000); r = await call(pg, size); }
+          running--;
+          if (!r.j) { stop = true; failAt = pg; warning = pg + '페이지에서 멈췄어요 (' + r.err + ').'; return; }
+          got.set(pg, r.j.contents);
+          show();
+          if (r.j.last === true || !r.j.contents.length || doneNow()) { stop = true; return; }
+          await sleep(150 + Math.random() * 250);
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      const items = contiguous();
+      if (failAt) warning += ' 전체 ' + (tot ? tot.toLocaleString('ko-KR') + '건 중 ' : '') + items.length + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
       return { items, warning };
     };
     const fastRes = await fastCollect();
@@ -367,6 +381,7 @@ window.__ssbonExtract = async (opts) => {
     if (!P().isLast && stall >= 5 && !(target > 0 && count() >= target)) warning = P().pages.size + '페이지에서 더 불러오지 못했어요. 전체 ' + (P().totalEl ? P().totalEl.toLocaleString('ko-KR') + '건 중 ' : '') + count() + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
     const items = [...P().pages.keys()].sort((a, b) => a - b).flatMap((k) => P().pages.get(k));
     if (useSort !== sortType && warning === '') warning = '정렬을 바꾸지 못해 기본 정렬로 모았어요 (리뷰는 전부 같아요).';
+    if (diag.some((d) => /빠른 수집/.test(d))) warning = (warning ? warning + ' ' : '') + '(' + diag.filter((d) => /빠른 수집/.test(d)).join(', ') + ')';
     return { items, warning };
   };
 
