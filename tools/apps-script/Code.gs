@@ -1,8 +1,33 @@
 // ===== 리뷰 추출 북마클릿 Apps Script (연구개발팀 업무도구 연동판) =====
-// 기존 코드와 같고, doPost 끝에서 '리뷰 수집함'(Supabase)으로도 같이 보냅니다.
+// 북마클릿으로 리뷰를 추출하면 결과 창이 열리면서 '리뷰 수집함'(Supabase)으로 자동 저장돼요. (시트 업로드는 선택)
 // 설정: Apps Script 편집기 → 프로젝트 설정(⚙) → 스크립트 속성 → SSBON_TOKEN = (업무도구 사용자 관리에서 발급한 연결 토큰)
 const SSBON_URL = 'https://ngvgzfhvjaowwhnmmpex.supabase.co';
 const SSBON_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ndmd6Zmh2amFvd3dobm1tcGV4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwMzgyNjQsImV4cCI6MjA5NTYxNDI2NH0.jO5Ab8trHPyamHhYFXi9UWvQ217pDJW9qplBWph8cgg';
+
+// ★ 추출 결과 창에 끼워 넣는 '수집함 자동 저장' 코드 (한 줄 · 작은따옴표/역슬래시 없이 유지해야 해요)
+const SSBON_AUTO = [
+  'async function ssbonCollect(){',
+  'showToast("📥 리뷰 수집함에 저장 중... ("+data.length+"건)");',
+  'try{',
+  'const res=await fetch(APPS_SCRIPT_URL,{method:"POST",body:JSON.stringify({target:"ssbon",channel,productName,',
+  'rows:data.map(r=>({channel:r.channel||"",date:r.date||"",rating:r.rating||"",author:r.author||"",option:r.option||"",title:r.title||"",content:r.content||"",note:r.note||""}))})});',
+  'const result=await res.json();const s=result.ssbon||{};',
+  'if(result.success&&!s.error&&!s.skipped){',
+  'const msg="수집함 저장 · 새 리뷰 "+(s.added||0)+"건"+(s.duplicates?" · 중복 "+s.duplicates+"건 제외":"");',
+  'showToast("✅ "+msg,"success");',
+  'const b=document.getElementById("topicBadge");',
+  'if(b&&b.parentNode){const n=document.createElement("span");n.id="ssbonBadge";n.className=b.className;n.style.display="inline-block";n.textContent="📥 "+msg;b.parentNode.insertBefore(n,b);}',
+  '}else{showToast("❌ 수집함 저장 실패: "+(s.error||s.skipped||result.error||"알 수 없는 오류"),"error");}',
+  '}catch(e){showToast("❌ 수집함 저장 실패: "+e.message,"error");}',
+  '}ssbonCollect();'
+].join('');
+
+// 채널별 추출 코드에 SSBON_AUTO를 끼워 넣어요 (doUpload 정의 바로 앞, 결과 창 스크립트 안)
+function injectSsbon(code) {
+  const marker = 'async function doUpload(){';
+  if (code.indexOf(marker) < 0) return code;
+  return code.replace(marker, function () { return SSBON_AUTO + marker; });
+}
 
 function doOptions(e) {
   return ContentService.createTextOutput('');
@@ -37,7 +62,7 @@ function doGet(e) {
       const code = match ? match[1] : 'alert("코드 추출 실패");';
 
       return ContentService
-        .createTextOutput(code)
+        .createTextOutput(injectSsbon(code))
         .setMimeType(ContentService.MimeType.JAVASCRIPT);
     } catch (err) {
       return ContentService
@@ -68,6 +93,13 @@ function doGet(e) {
 function doPost(e) {
   try {
     const data = JSON.parse(e.postData.contents);
+
+    // ★ 수집함 자동 저장(시트에는 쓰지 않음)
+    if (data.target === 'ssbon') {
+      const r = sendToSsbon(data);
+      return jsonResponse({ success: !r.error && !r.skipped, ssbon: r, error: r.error || r.skipped || '' });
+    }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
     let topicName = (data.topic || '미분류').toString().trim();
