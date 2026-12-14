@@ -205,16 +205,31 @@ window.__ssbonExtract = async (opts) => {
         const p = of2.apply(this, a);
         try {
           const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
-          if (u.includes('/reviews/query-pages') && a[1] && a[1].body) { const pl = JSON.parse(a[1].body); p.then((r) => r.clone().json()).then((j) => window.__nvOnResp && window.__nvOnResp(pl, j)).catch(() => {}); }
+          if (u.includes('/reviews/query-pages')) {
+            const hdrs = {};
+            const take = (H) => { try { if (!H) return; if (typeof H.forEach === 'function') H.forEach((v, k) => { hdrs[k] = v; }); else Object.assign(hdrs, H); } catch (e) {} };
+            if (a[0] && typeof a[0] === 'object' && a[0].headers) take(a[0].headers);
+            if (a[1] && a[1].headers) take(a[1].headers);
+            const bodyP = a[1] && a[1].body ? Promise.resolve(a[1].body) : (a[0] && typeof a[0].clone === 'function' ? a[0].clone().text() : Promise.resolve(''));
+            bodyP.then((b) => {
+              if (!b) return;
+              const pl = JSON.parse(b);
+              if (pl.originProductNo) window.__nvLastReq = { url: u, payload: pl, headers: hdrs };
+              return p.then((r) => r.clone().json()).then((j) => window.__nvOnResp && window.__nvOnResp(pl, j));
+            }).catch(() => {});
+          }
         } catch (e) {}
         return p;
       };
       const ox2 = XMLHttpRequest.prototype.open, os2 = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (m, u) { this._u2 = u; return ox2.apply(this, arguments); };
+      const oh2 = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.open = function (m, u) { this._u2 = u; this._h2 = {}; return ox2.apply(this, arguments); };
+      XMLHttpRequest.prototype.setRequestHeader = function (k, v) { try { (this._h2 = this._h2 || {})[k] = v; } catch (e) {} return oh2.apply(this, arguments); };
       XMLHttpRequest.prototype.send = function (b) {
         try {
           if (String(this._u2 || '').includes('/reviews/query-pages') && b) {
             const pl = JSON.parse(b), x = this;
+            if (pl.originProductNo) window.__nvLastReq = { url: String(x._u2), payload: pl, headers: x._h2 || {} };
             x.addEventListener('load', () => { try { window.__nvOnResp && window.__nvOnResp(pl, JSON.parse(x.responseText)); } catch (e) {} });
           }
         } catch (e) {}
@@ -264,6 +279,64 @@ window.__ssbonExtract = async (opts) => {
       if (!since && !(target > 0) && curSort && st(curSort).pages.size) { useSort = curSort; diag.push('정렬 변경 실패 — ' + curSort + ' 순서로 수집'); }
       else { diag.push('정렬을 바꾸지 못함 (지금 ' + (curSort || '없음') + ', 정렬 버튼 후보: ' + byText(SORT_ANY).map((e) => e.tagName + ':' + e.textContent.trim()).slice(0, 4).join(', ') + ')'); return null; }
     }
+
+    // ===== 빠른 수집: 페이지가 보낸 인증 헤더(X-Client-Rtk 등)를 붙여 한 번에 100개씩 =====
+    const fastCollect = async () => {
+      const req = window.__nvLastReq;
+      if (!req || !req.payload) return null;
+      const H = {};
+      for (const [k, v] of Object.entries(req.headers || {})) {
+        if (/^(content-length|cookie|host|origin|referer|user-agent|sec-|accept-encoding|connection|priority)/i.test(k)) continue;
+        H[k] = v;
+      }
+      H['content-type'] = 'application/json';
+      if (!Object.keys(H).some((k) => /^accept$/i.test(k))) H.accept = 'application/json, text/plain, */*';
+      const url = /^https?:/.test(req.url) ? req.url : location.origin + req.url;
+      const call = async (page, size) => {
+        let err = '';
+        for (let t = 0; t < 4; t++) {
+          const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 15000);
+          try {
+            const r = await fetch(url, { method: 'POST', headers: H, credentials: 'include', signal: ac.signal, body: JSON.stringify(Object.assign({}, req.payload, { page, pageSize: size, reviewSearchSortType: useSort })) });
+            clearTimeout(to);
+            if (r.status === 429) { err = 'HTTP 429'; U.report('요청 제한 — 잠시 기다리는 중...', null, null); await sleep(4000 + t * 4000); continue; }
+            if (!r.ok) return { err: 'HTTP ' + r.status };
+            const j = await r.json();
+            if (j && Array.isArray(j.contents)) return { j };
+            return { err: '응답 형식 다름' };
+          } catch (e) { clearTimeout(to); err = '응답 없음'; await sleep(2000 + t * 2000); }
+        }
+        return { err };
+      };
+      U.report('빠른 수집 확인 중...', 0, 0);
+      let size = 100;
+      let r1 = await call(1, size);
+      if (!r1.j) { diag.push('빠른 수집 안 됨(' + r1.err + ') — 스크롤로 진행'); return null; }
+      const tot = r1.j.totalElements || 0;
+      // 서버가 한 번에 주는 최대 개수가 100보다 작으면 그 크기로 다시 시작
+      if (r1.j.contents.length < Math.min(100, tot || 100) && r1.j.contents.length > 0) {
+        size = r1.j.contents.length; r1 = await call(1, size);
+        if (!r1.j) { diag.push('빠른 수집 안 됨(' + r1.err + ')'); return null; }
+      }
+      const totalPages = r1.j.totalPages || Math.ceil((tot || 0) / size) || 1;
+      const items = [...r1.j.contents];
+      const done = () => (target > 0 && items.length >= target) || (since && items.length && U.ymd(items[items.length - 1].createDate) < since);
+      U.report('1/' + totalPages + '페이지 · 누적 ' + items.length + '건 (' + size + '개씩)', Math.round(100 / totalPages), items.length);
+      let warning = '', pg = 2;
+      for (; pg <= totalPages && !done() && r1.j.last !== true; pg++) {
+        await sleep(500 + Math.random() * 400);
+        let r = await call(pg, size);
+        if (!r.j) { U.report(pg + '페이지에서 막혀 10초 쉬는 중...', null, null); await sleep(10000); r = await call(pg, size); }
+        if (!r.j) { warning = pg + '페이지에서 멈췄어요 (' + r.err + '). 전체 ' + (tot ? tot.toLocaleString('ko-KR') + '건 중 ' : '') + items.length + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.'; break; }
+        if (!r.j.contents.length) break;
+        items.push(...r.j.contents);
+        U.report(pg + '/' + totalPages + '페이지 · 누적 ' + items.length + '건 (' + size + '개씩)', Math.round(pg / totalPages * 100), items.length);
+        if (r.j.last === true) break;
+      }
+      return { items, warning };
+    };
+    const fastRes = await fastCollect();
+    if (fastRes) { if (useSort !== sortType && !fastRes.warning) fastRes.warning = '정렬을 바꾸지 못해 기본 정렬로 모았어요 (리뷰는 전부 같아요).'; return fastRes; }
     // 스크롤할 영역 찾기 (리뷰 목록이 들어 있는, 스크롤되는 가장 큰 영역)
     const scroller = () => {
       const c = [...document.querySelectorAll('div,section,ul')].filter((e) => visible(e) && e.scrollHeight > e.clientHeight + 80 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
