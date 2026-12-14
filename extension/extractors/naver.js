@@ -276,7 +276,7 @@ window.__ssbonExtract = async (opts) => {
       const call = async (page, size) => {
         let err = '';
         for (let t = 0; t < 4; t++) {
-          const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 15000);
+          const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 10000);
           try {
             const r = await fetch(url, { method: 'POST', headers: H, credentials: 'include', signal: ac.signal, body: JSON.stringify(Object.assign({}, req.payload, { page, pageSize: size, reviewSearchSortType: useSort })) });
             clearTimeout(to);
@@ -290,15 +290,11 @@ window.__ssbonExtract = async (opts) => {
         return { err };
       };
       U.report('빠른 수집 확인 중...', 0, 0);
-      let size = 100;
-      let r1 = await call(1, size);
+      // 화면과 같은 크기(20개)로 요청해요 — 100개짜리 요청에는 네이버가 응답하지 않아요
+      const size = +req.payload.pageSize || 20;
+      const r1 = await call(1, size);
       if (!r1.j) { diag.push('빠른 수집 안 됨(' + r1.err + ') — 스크롤로 진행'); return null; }
       const tot = r1.j.totalElements || 0;
-      // 서버가 한 번에 주는 최대 개수가 100보다 작으면 그 크기로 다시 시작
-      if (r1.j.contents.length < Math.min(100, tot || 100) && r1.j.contents.length > 0) {
-        size = r1.j.contents.length; r1 = await call(1, size);
-        if (!r1.j) { diag.push('빠른 수집 안 됨(' + r1.err + ')'); return null; }
-      }
       const totalPages = r1.j.totalPages || Math.ceil((tot || 0) / size) || 1;
       // 여러 페이지를 동시에 요청해요 (429가 나면 잠시 쉬고 동시 요청 수를 줄여요)
       const got = new Map([[1, r1.j.contents]]);
