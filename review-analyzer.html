@@ -624,7 +624,7 @@
       if(!allItems.length)throw new Error('분석 결과가 비었습니다.'+(errors.length?'\n'+errors[0]:''));
       if(errors.length)showErr('재검토 후에도 일부 리뷰를 분류하지 못했어요('+errors.length+'묶음, 네트워크/API 혼잡). 잠시 뒤 다시 분석하면 채워집니다.\n'+errors[0]);
       const expanded=[];allItems.forEach(it=>{const rows=repToRows.get(it.row_no)||[it.row_no];rows.forEach(rn=>expanded.push(Object.assign({},it,{row_no:rn})));});
-      lastSavedId=null;lastSavedTitle=null;lastResult=aggregate(expanded,targets.length,pid);
+      lastSavedId=null;lastSavedTitle=null;lastResult=aggregate(expanded,targets.length,pid);lastResult._live=true;unclsSug=null;
       curRaw=()=>$('ta-reviews').value;$('progfill').style.width='100%';renderReport(lastResult);prog.style.display='none';$('progwrap').style.display='none';
       $('result-card').style.display='block';$('result-card').scrollIntoView({behavior:'smooth'});
       try{await saveAnalysis(defaultTitle());flash('✓ 분석 완료 — 보고서가 보관함에 자동 저장됨');}catch(se){flash('분석 완료 (자동 저장 실패: '+(se.message||se)+')');}
@@ -857,6 +857,80 @@
     const rs=$('rf-reset');if(rs)rs.addEventListener('click',()=>go(null));
     placeFilterPanel();
   }
+  // ── 미분류 리뷰 → 키워드 제안 / 미분류만 다시 분류 ──
+  let unclsSug=null;
+  const SUGGEST_SYS=`당신은 식품 리뷰 분석가입니다. 아래 리뷰들은 현재 키워드 사전 어디에도 분류되지 않은 리뷰입니다.
+이 리뷰들에서 사전에 빠진 긍정/부정 주제를 찾아 새 키워드로 제안하세요.
+규칙:
+- 2건 이상 반복되는 주제만 제안합니다(별점 낮은 분명한 불만은 1건이어도 제안 가능).
+- 이미 있는 키워드와 같은 뜻이면 제안하지 않습니다.
+- 아직 안 먹어봤음·기대만 적음·배송 받았음처럼 평가가 없는 리뷰는 무시합니다.
+- 키워드 이름은 짧고 분명하게(예: '배송 중 해동·포장 불량'), terms에는 리뷰에 실제로 나온 표현 2~5개, rows에는 해당 리뷰 번호.
+- 최대 8개. 값 안에 큰따옴표 금지. 출력은 JSON 하나만.
+{"suggest":[{"pol":"pos|neg","keyword":"","terms":[""],"rows":[번호]}]}`;
+  function unclsHTML(R,isF){
+    const none=((R.sentRows||{}).none||[]);if(isF||!none.length)return '';
+    const live=!!(R===lastResult&&R._live);
+    let h=`<div class="uncls-box"><div class="uncls-h"><span>미분류 <b>${none.length.toLocaleString('ko-KR')}건</b> 중 사전에 없는 불만·칭찬이 있는지 찾아볼 수 있어요.</span><button class="btn btn-sm" id="btn-uncls-sug">✨ 미분류에서 키워드 찾기</button></div>`;
+    if(unclsSug&&unclsSug.R===R){
+      if(!unclsSug.list.length)h+='<p class="hint mt8">새로 추가할 만한 키워드를 찾지 못했어요. 남은 미분류는 평가가 없는 리뷰일 가능성이 커요.</p>';
+      else{h+='<div class="uncls-list">'+unclsSug.list.map((s,i)=>`<label class="uncls-it"><input type="checkbox" data-us="${i}" ${s.added?'checked disabled':'checked'}><span class="uncls-pol ${s.pol}">${s.pol==='neg'?'부정':'긍정'}</span><b>${esc(s.keyword)}</b><span class="hint">약 ${s.rows.length}건${s.added?' · 추가됨':''}</span><a href="#" class="uncls-ex" data-us="${i}">리뷰 보기</a></label>`).join('')+'</div>';
+        h+=`<div class="uncls-act"><button class="btn btn-sm" id="btn-uncls-add">선택한 키워드를 사전에 추가</button>${live?`<button class="btn btn-sm btn-primary" id="btn-uncls-re">미분류만 다시 분류</button><span class="hint" id="uncls-cost">${unclsCost(R)}</span>`:'<span class="hint">추가한 뒤 [원본 리뷰 → 다시 분석하기]로 반영하세요.</span>'}</div><div id="uncls-prog"></div>`;}
+    }
+    return h+'</div>';
+  }
+  function unclsCost(R){const n=((R.sentRows||{}).none||[]).length;const chars=((R.sentRows||{}).none||[]).reduce((t,x)=>t+Math.min(400,(rowText[x]||'').length),0);const krw=((chars/1.7+n*5+600*Math.ceil(n/10))*2/1e6+n*18*10/1e6)*1450;return '예상 비용 약 '+Math.max(1,Math.round(krw))+'원';}
+  function bindUncls(R){
+    const b=$('btn-uncls-sug');if(b)b.addEventListener('click',()=>suggestFromUncls(R));
+    document.querySelectorAll('.uncls-ex').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const s=unclsSug.list[+a.dataset.us];showReviewModal(`${s.keyword} — 미분류 중 해당 리뷰 (${s.rows.length}건)`,s.rows.map(n=>({row_no:n})),rowText,s.terms||[],R.rowMeta||{});}));
+    const ad=$('btn-uncls-add');if(ad)ad.addEventListener('click',()=>{let n=0;document.querySelectorAll('[data-us]:checked:not(:disabled)').forEach(c=>{if(c.tagName!=='INPUT')return;const s=unclsSug.list[+c.dataset.us];const arr=s.pol==='neg'?negKw:posKw;if(!arr.some(k=>k.keyword===s.keyword)){arr.push({keyword:s.keyword,terms:s.terms||[]});n++;}s.added=true;});renderKw();flash(n?`✓ 키워드 ${n}개를 추가했어요 — 사전에 남기려면 ② 키워드에서 [💾 저장]`:'추가할 키워드를 선택하세요');renderReport(R);});
+    const re=$('btn-uncls-re');if(re)re.addEventListener('click',()=>reclassifyUncls(R));
+  }
+  async function suggestFromUncls(R){
+    if(!(await getApiKey())){flash(noKeyMsg());return;}
+    const none=(R.sentRows||{}).none||[];const seen=new Set(),pick=[];none.forEach(n=>{const t=(rowText[n]||'').replace(/\s+/g,' ').trim();if(t&&!seen.has(t)){seen.add(t);pick.push(n);}});
+    const sample=pick.slice(0,400);const rt=(R.rowMeta||{});
+    const input=`현재 키워드\n긍정: ${posKw.map(k=>k.keyword).join(' / ')||'-'}\n부정: ${negKw.map(k=>k.keyword).join(' / ')||'-'}\n\n미분류 리뷰 (${sample.length}건)\n`+sample.map(n=>`[${n}]${rt[n]&&rt[n].rating!=null?' ★'+rt[n].rating:''} ${(rowText[n]||'').replace(/\s+/g,' ').slice(0,200)}`).join('\n');
+    const pg=aiProgress($('btn-uncls-sug').parentElement.parentElement.appendChild(Object.assign(document.createElement('div'),{})),'미분류 리뷰 읽는 중…',900,'키워드 정리 중…');
+    usageStart('미분류 키워드 제안',(R.product_name||'')+' · 미분류 '+none.length+'건');
+    try{const j=extractJSON(await API.call(SUGGEST_SYS,input,3000,c=>pg.onChars(c)));pg.done();
+      const valid=new Set(none.map(String));
+      const list=(j.suggest||[]).map(s=>({pol:s.pol==='neg'?'neg':'pos',keyword:String(s.keyword||'').trim(),terms:(Array.isArray(s.terms)?s.terms:[]).map(String).slice(0,6),rows:(Array.isArray(s.rows)?s.rows:[]).map(Number).filter(n=>valid.has(String(n)))})).filter(s=>s.keyword&&![...posKw,...negKw].some(k=>k.keyword===s.keyword));
+      unclsSug={R,list};renderReport(R);const bx=document.querySelector('.uncls-box');if(bx)bx.scrollIntoView({behavior:'smooth',block:'center'});
+    }catch(e){pg.hide();alert('키워드 찾기 실패: '+(e.message||e));}finally{usageEnd();}
+  }
+  async function reclassifyUncls(R){
+    if(!(R===lastResult&&R._live)){flash('이 보고서는 다시 분석하기로 반영하세요');return;}
+    if(!(await getApiKey())){flash(noKeyMsg());return;}
+    const none=(R.sentRows||{}).none||[];if(!none.length)return;
+    const codeMap={};const kwText='[긍정 키워드] (코드 = 의미)\n'+(posKw.map((k,i)=>{const c='P'+i;codeMap[c]={polarity:'pos',keyword:k.keyword};codeMap[k.keyword]=codeMap[c];return c+' = '+k.keyword;}).join('\n')||'(없음)')+'\n\n[부정 키워드] (코드 = 의미)\n'+(negKw.map((k,i)=>{const c='N'+i;codeMap[c]={polarity:'neg',keyword:k.keyword};codeMap[k.keyword]=codeMap[c];return c+' = '+k.keyword;}).join('\n')||'(없음)');
+    const sysBlocks=[{type:'text',text:CLASS_SYS},{type:'text',text:'확정 키워드 목록:\n'+kwText,cache_control:{type:'ephemeral'}}];
+    const rep=new Map(),uniq=[];none.forEach(n=>{const t=(rowText[n]||'').replace(/\s+/g,' ').trim();if(!t)return;if(rep.has(t))rep.get(t).push(n);else{rep.set(t,[n]);uniq.push(n);}});
+    const chunks=[];for(let i=0;i<uniq.length;i+=10)chunks.push(uniq.slice(i,i+10));
+    const host=$('uncls-prog');const pg=host?aiProgress(host,'미분류 다시 분류 중…',Math.max(300,uniq.length*12),'미분류 다시 분류 중…'):null;
+    const got=[];let done=0,next=0;
+    usageStart('미분류 다시 분류',(R.product_name||'')+' · '+none.length+'건');
+    try{
+      async function w(){while(next<chunks.length){const c=next++;try{const resp=await API.call(sysBlocks,'아래 리뷰를 키워드 목록으로 분류하세요. 해당 키워드가 정말 없을 때만 비웁니다.\n리뷰:\n'+chunks[c].map(n=>`[${n}] ${rowText[n]}`).join('\n'),8000);
+        parseItems(resp).forEach(it=>{const rn=+(it.r!=null?it.r:it.row_no);if(!rn)return;let ks=it.k!=null?it.k:it.keyword;if(!Array.isArray(ks))ks=String(ks||'').split(/[\s,;|/]+/);ks.forEach(k=>{const m=codeMap[String(k).trim()];if(m){const t=(rowText[rn]||'').replace(/\s+/g,' ').trim();(rep.get(t)||[rn]).forEach(x=>got.push({row_no:x,polarity:m.polarity,keyword:m.keyword}));}});});}catch(e){}
+        done++;if(pg)pg.onChars(done/chunks.length*Math.max(300,uniq.length*12));}}
+      await Promise.all(Array.from({length:Math.min(10,chunks.length)},()=>w()));
+      if(pg)pg.done();
+      const fixed=new Set(got.map(g=>g.row_no));
+      const old=R;const NR=aggregate(old.items.concat(got),old.analyzedN,old.product_id);
+      ['insights','set_name','_live'].forEach(k=>{if(old[k]!==undefined)NR[k]=old[k];});NR.set_name=old.set_name;
+      lastResult=NR;unclsSug=null;
+      if(lastSavedId){try{
+        await sb.from('review_analysis_items').delete().eq('analysis_id',lastSavedId).eq('polarity','none');
+        const mc=n=>{const m=(NR.rowMeta||{})[n]||{};return{channel:m.channel||null,rating:(m.rating!=null?m.rating:null),review_date:m.date||null,purchase_option:m.option||null};};
+        const rows=NR.sentRows.none.map(n=>Object.assign({analysis_id:lastSavedId,row_no:n,polarity:'none',keyword:null,review_text:rowText[n]||null},mc(n))).concat(got.map(it=>Object.assign({analysis_id:lastSavedId,row_no:it.row_no,polarity:it.polarity,keyword:it.keyword,review_text:rowText[it.row_no]||null},mc(it.row_no))));
+        for(let i=0;i<rows.length;i+=500){const{error}=await sb.from('review_analysis_items').insert(rows.slice(i,i+500));if(error)throw error;}
+        const posN=NR.agg.pos.reduce((s,x)=>s+x.count,0),negN=NR.agg.neg.reduce((s,x)=>s+x.count,0);
+        await sb.from('review_analyses').update({summary:summaryObj(NR),pos_count:posN,neg_count:negN}).eq('id',lastSavedId);
+      }catch(e){alert('보고서 저장 반영 실패: '+(e.message||e)+'\n화면의 결과는 바뀌었어요. [이름 변경]으로 새로 저장할 수 있어요.');}}
+      renderReport(NR);flash(`✓ 미분류 ${none.length}건 중 ${fixed.size}건이 분류됐어요`+(lastSavedId?' — 보관함 보고서에도 반영':''));
+    }catch(e){if(pg)pg.hide();alert('다시 분류 실패: '+(e.message||e));}finally{usageEnd();}
+  }
   function renderReport(R,fArg){
     const F=normF(fArg),V=viewOf(R,F),D=V||R,isF=!!(F.ch||F.from||F.to);
     const filterCh=(!V&&F.ch)?F.ch:null;
@@ -896,6 +970,7 @@
     html+='</div>';
     // 2. 키워드 통계
     html+=secH('키워드 통계')+sentHTML(cb?cb.split:D.sentSplit,!!(D.sentRows&&(D.sentRows.pos.length+D.sentRows.neg.length+D.sentRows.mix.length+D.sentRows.none.length)));
+    if(typeof unclsHTML==='function')html+=unclsHTML(R,isF);
     // 3. AI 인사이트
     if(!isF)html+=secH('AI 인사이트')+insightHTML(R);
     // 4. 키워드별 통계
@@ -907,7 +982,7 @@
     document.querySelectorAll('#report .kwlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openKwReviews(a.dataset.pol,a.dataset.kw);}));
     document.querySelectorAll('#report .chlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();renderReport(R,Object.assign({},F,{ch:a.dataset.ch}));}));
     const ba=$('back-all');if(ba)ba.addEventListener('click',e=>{e.preventDefault();renderReport(R);});
-    bindPeriod(D,filterCh||null);bindFilterPanel(R,F);
+    bindPeriod(D,filterCh||null);bindFilterPanel(R,F);if(typeof bindUncls==='function')bindUncls(R);
     document.querySelectorAll('#report .ins-click').forEach(a=>a.addEventListener('click',()=>openInsightReviews(R,a.dataset.sec,+a.dataset.i)));
     document.querySelectorAll('#report .sentlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openSentReviews(D,a.dataset.s,filterCh||null);}));
     const ibt=$('btn-insight');if(ibt&&typeof genInsights==='function')ibt.addEventListener('click',()=>genInsights(R));
@@ -1010,7 +1085,7 @@
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.30.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.31.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
