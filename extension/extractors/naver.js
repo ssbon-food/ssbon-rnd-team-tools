@@ -374,11 +374,11 @@ window.__ssbonExtract = async (opts) => {
       const sc = scroller();
       sc.scrollTop = sc.scrollHeight; sc.dispatchEvent(new Event('scroll'));
       if (sc === document.scrollingElement) window.scrollTo(0, document.body.scrollHeight);
-      const got = await waitResp(8000, () => P().pages.size > before);
+      const got = await waitResp(6000, () => P().pages.size > before);
       if (got) {
         stall = 0;
         U.report(P().pages.size + '페이지 · 누적 ' + count() + '건' + (P().totalPg ? ' / ' + P().totalPg + '페이지' : ''), P().totalPg ? Math.round(P().pages.size / P().totalPg * 100) : null, count());
-        await sleep(1500 + Math.random() * 1000); // 사람이 읽는 속도로
+        await sleep(250 + Math.random() * 300); // 리뷰가 뜨면 바로 다음으로
       } else {
         stall++;
         sc.scrollTop = Math.max(0, sc.scrollHeight - sc.clientHeight - 600); await sleep(600); // 살짝 올렸다가 다시 내리기
