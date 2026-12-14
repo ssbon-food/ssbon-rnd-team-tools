@@ -183,12 +183,111 @@ window.__ssbonExtract = async (opts) => {
   
   };
 
-  // 브랜드스토어: '리뷰 전체보기'를 눌러 그 화면의 요청을 먼저 쓰고, 안 되면 페이지 안 번호로
-  // 스마트스토어: 페이지 안 번호 먼저, 안 되면 리뷰 탭 요청 캡처
-  if (isBrandStore) { await captureRoute(); if (!callPage) await htmlRoute(); }
-  else { await htmlRoute(); if (!callPage) await captureRoute(); }
-  if (!callPage && weak) { callPage = weak.call; first = weak.j; }
-  if (!callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
+
+  // ===== 화면 방식: '리뷰 전체보기' 창을 실제로 스크롤하며 페이지가 받아오는 응답을 모아요 =====
+  // (요청을 직접 흉내 내지 않아 네이버가 막지 않아요. 사람이 보는 속도로 천천히 진행)
+  const uiCollect = async () => {
+    const pages = new Map(); let lastAt = 0, isLast = false, totalPg = 0, totalEl = 0, curSort = '';
+    const onResp = (pl, j) => {
+      if (!pl || !j || !Array.isArray(j.contents) || !(pl.originProductNo || pl.originProductNos)) return;
+      if (j.totalPages == null && j.totalElements == null) return; // 미리보기는 제외
+      curSort = pl.reviewSearchSortType || '';
+      if (curSort !== sortType) return;
+      pages.set(pl.page || 1, j.contents); lastAt = Date.now();
+      if (j.last === true) isLast = true; totalPg = j.totalPages || totalPg; totalEl = j.totalElements || totalEl;
+    };
+    if (!window.__nvRespHooked) {
+      window.__nvRespHooked = true;
+      const of2 = window.fetch;
+      window.fetch = function (...a) {
+        const p = of2.apply(this, a);
+        try {
+          const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+          if (u.includes('/reviews/query-pages') && a[1] && a[1].body) { const pl = JSON.parse(a[1].body); p.then((r) => r.clone().json()).then((j) => window.__nvOnResp && window.__nvOnResp(pl, j)).catch(() => {}); }
+        } catch (e) {}
+        return p;
+      };
+      const ox2 = XMLHttpRequest.prototype.open, os2 = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (m, u) { this._u2 = u; return ox2.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function (b) {
+        try {
+          if (String(this._u2 || '').includes('/reviews/query-pages') && b) {
+            const pl = JSON.parse(b), x = this;
+            x.addEventListener('load', () => { try { window.__nvOnResp && window.__nvOnResp(pl, JSON.parse(x.responseText)); } catch (e) {} });
+          }
+        } catch (e) {}
+        return os2.apply(this, arguments);
+      };
+    }
+    window.__nvOnResp = onResp;
+    const visible = (e) => !!(e && (e.offsetParent || e.getClientRects().length));
+    const byText = (re) => [...document.querySelectorAll('a,button,[role="button"],[role="tab"],li,span')].filter((e) => visible(e) && re.test((e.textContent || '').trim()) && (e.textContent || '').trim().length < 20);
+    U.needFocus();
+    await sleep(800);
+    // 리뷰 탭 → 리뷰 전체보기
+    const openAll = async () => {
+      for (let t = 0; t < 12; t++) {
+        const btn = byText(/^리뷰\s*전체\s*보기/)[0];
+        if (btn) { try { btn.scrollIntoView({ block: 'center' }); } catch (e) {} btn.click(); return true; }
+        const tab = byText(/^리뷰\s*[\(\d]?[\d,\.)만천]*\)?$/)[0];
+        if (tab && t % 3 === 0) tab.click();
+        window.scrollBy(0, Math.round(window.innerHeight * 0.8));
+        await sleep(700);
+      }
+      return false;
+    };
+    U.report('리뷰 전체보기 여는 중...', 0, 0);
+    const opened = await openAll();
+    if (!opened) { diag.push('리뷰 전체보기 버튼을 못 찾음'); return null; }
+    const waitResp = async (ms, cond) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(250); } return cond(); };
+    await sleep(1500);
+    // 정렬 맞추기 (최신순/랭킹순)
+    if (!pages.size) {
+      const want = sortType === 'REVIEW_CREATE_DATE_DESC' ? /^최신순$/ : /^(랭킹순|추천순|리뷰\s*랭킹순)$/;
+      const sb = byText(want); const el = sb[sb.length - 1];
+      if (el) { el.click(); U.report((sortType === 'REVIEW_CREATE_DATE_DESC' ? '최신순' : '랭킹순') + '으로 바꾸는 중...', 0, 0); }
+      await waitResp(10000, () => pages.size > 0);
+    }
+    if (!pages.size) { diag.push('리뷰 전체보기 응답을 못 받음' + (curSort ? ' (정렬 ' + curSort + ')' : '')); return null; }
+    // 스크롤할 영역 찾기 (리뷰 목록이 들어 있는, 스크롤되는 가장 큰 영역)
+    const scroller = () => {
+      const c = [...document.querySelectorAll('div,section,ul')].filter((e) => visible(e) && e.scrollHeight > e.clientHeight + 80 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
+      c.sort((a, b) => b.clientHeight * b.scrollHeight - a.clientHeight * a.scrollHeight);
+      return c[0] || document.scrollingElement;
+    };
+    const count = () => [...pages.values()].reduce((a, c) => a + c.length, 0);
+    const oldest = () => { const ks = [...pages.keys()].sort((a, b) => b - a); const c = pages.get(ks[0]) || []; return c.length ? U.ymd(c[c.length - 1].createDate) : ''; };
+    let stall = 0, warning = '';
+    while (!isLast && stall < 5) {
+      if (target > 0 && count() >= target) break;
+      if (since && oldest() && oldest() < since) break;
+      const before = pages.size;
+      const sc = scroller();
+      sc.scrollTop = sc.scrollHeight; sc.dispatchEvent(new Event('scroll'));
+      if (sc === document.scrollingElement) window.scrollTo(0, document.body.scrollHeight);
+      const got = await waitResp(8000, () => pages.size > before);
+      if (got) {
+        stall = 0;
+        U.report(pages.size + '페이지 · 누적 ' + count() + '건' + (totalPg ? ' / ' + totalPg + '페이지' : ''), totalPg ? Math.round(pages.size / totalPg * 100) : null, count());
+        await sleep(1500 + Math.random() * 1000); // 사람이 읽는 속도로
+      } else {
+        stall++;
+        sc.scrollTop = Math.max(0, sc.scrollHeight - sc.clientHeight - 600); await sleep(600); // 살짝 올렸다가 다시 내리기
+        U.report('다음 리뷰 기다리는 중... (' + stall + '/5)', null, null);
+      }
+    }
+    if (!isLast && stall >= 5 && !(target > 0 && count() >= target)) warning = pages.size + '페이지에서 더 불러오지 못했어요. 전체 ' + (totalEl ? totalEl.toLocaleString('ko-KR') + '건 중 ' : '') + count() + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
+    const items = [...pages.keys()].sort((a, b) => a - b).flatMap((k) => pages.get(k));
+    return { items, warning };
+  };
+
+  // 브랜드스토어: '리뷰 전체보기' 창을 스크롤하는 화면 방식 (직접 요청은 몇 페이지 뒤 막힘)
+  // 스마트스토어: 페이지 안 번호로 직접 요청 → 안 되면 리뷰 탭 요청 캡처 → 그래도 안 되면 화면 방식
+  let uiRes = null;
+  if (isBrandStore) uiRes = await uiCollect();
+  else { await htmlRoute(); if (!callPage) await captureRoute(); if (!callPage && !weak) uiRes = await uiCollect(); }
+  if (!uiRes && !callPage && weak) { callPage = weak.call; first = weak.j; }
+  if (!uiRes && !callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
 
   const buildNote = (it) => {
     const tags = [];
@@ -217,6 +316,7 @@ window.__ssbonExtract = async (opts) => {
       });
     }
   };
+  if (uiRes) { push(uiRes.items); return { productName, rows: all, warning: uiRes.warning }; }
   push(first.contents);
   const totalPages = first.totalPages || 0; // 없으면 빈 페이지·마지막 페이지가 나올 때까지
   const maxPage = target > 0 ? Math.ceil(target / 20) : totalPages || 2000;
