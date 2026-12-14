@@ -1,6 +1,7 @@
 -- 모니터링 보고서: 품목마다 팀 공용 보고서 하나, 새 리뷰만 더해서 분석
 alter table public.review_analyses add column if not exists kind text;          -- 'monitor' = 모니터링 보고서
-alter table public.review_analyses add column if not exists scope_from text;    -- 분석 범위 시작일(YYYY-MM-DD, 비면 전체)
+alter table public.review_analyses add column if not exists scope_from text;    -- 분석 범위 시작일(YYYY-MM-DD, 비면 처음부터)
+alter table public.review_analyses add column if not exists scope_to text;      -- 분석 범위 종료일(비면 오늘까지 계속)
 alter table public.review_analyses add column if not exists updated_at timestamptz;
 alter table public.review_analysis_items add column if not exists record_id bigint; -- 수집함 리뷰(review_records.id)
 create index if not exists idx_rai_analysis_row on public.review_analysis_items(analysis_id, row_no);
