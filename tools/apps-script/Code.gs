@@ -146,7 +146,8 @@ function doPost(e) {
 function sendToSsbon(data) {
   try {
     const token = PropertiesService.getScriptProperties().getProperty('SSBON_TOKEN');
-    if (!token || !data.rows || !data.rows.length) return { skipped: true };
+    if (!token) { console.log('[수집함 전송] 건너뜀: SSBON_TOKEN 스크립트 속성이 없어요'); return { skipped: 'no token' }; }
+    if (!data.rows || !data.rows.length) return { skipped: 'no rows' };
     const res = UrlFetchApp.fetch(SSBON_URL + '/rest/v1/rpc/ssbon_ingest_reviews', {
       method: 'post',
       contentType: 'application/json',
@@ -160,9 +161,11 @@ function sendToSsbon(data) {
       muteHttpExceptions: true
     });
     const code = res.getResponseCode();
-    if (code >= 200 && code < 300) return JSON.parse(res.getContentText());
-    return { error: code + ' ' + res.getContentText().slice(0, 200) };
+    const out = (code >= 200 && code < 300) ? JSON.parse(res.getContentText()) : { error: code + ' ' + res.getContentText().slice(0, 300) };
+    console.log('[수집함 전송] ' + (data.channel || '') + ' / ' + (data.productName || '') + ' / ' + data.rows.length + '건 → ' + JSON.stringify(out));
+    return out;
   } catch (err) {
+    console.log('[수집함 전송] 오류: ' + err);
     return { error: err.toString() };
   }
 }
@@ -173,9 +176,19 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ★ 처음 한 번: 편집기에서 이 함수를 선택해 [실행] → 권한 허용(외부 서비스 연결)
-function authorizeSsbon() {
+// ★ 연결 테스트: 편집기 함수 목록에서 testSsbon 선택 → ▷ 실행 → 아래 실행 로그 확인
+//   (리뷰 수집함에 '연결 테스트' 항목이 0건으로 생길 수 있어요 — 관리자가 삭제하면 돼요)
+function testSsbon() {
   const token = PropertiesService.getScriptProperties().getProperty('SSBON_TOKEN');
-  const res = UrlFetchApp.fetch(SSBON_URL + '/rest/v1/', { headers: { apikey: SSBON_ANON }, muteHttpExceptions: true });
-  Logger.log('연결 확인: HTTP ' + res.getResponseCode() + (token ? ' · 토큰 설정됨' : ' · ⚠️ SSBON_TOKEN 스크립트 속성이 없어요'));
+  if (!token) { Logger.log('❌ SSBON_TOKEN 스크립트 속성이 없어요 (프로젝트 설정 → 스크립트 속성)'); return; }
+  const res = UrlFetchApp.fetch(SSBON_URL + '/rest/v1/rpc/ssbon_ingest_reviews', {
+    method: 'post', contentType: 'application/json',
+    headers: { apikey: SSBON_ANON, Authorization: 'Bearer ' + SSBON_ANON },
+    payload: JSON.stringify({ p_token: token, p_channel: '테스트', p_product: '연결 테스트', p_rows: [] }),
+    muteHttpExceptions: true
+  });
+  const code = res.getResponseCode(), body = res.getContentText();
+  if (code >= 200 && code < 300) Logger.log('✅ 연결 성공 — 리뷰 수집함으로 보낼 수 있어요. ' + body);
+  else if (body.indexOf('invalid ingest token') >= 0) Logger.log('❌ 토큰이 달라요 — 사용자 관리의 연결 토큰을 다시 복사해 SSBON_TOKEN에 넣으세요.');
+  else Logger.log('❌ 실패 HTTP ' + code + ' — ' + body.slice(0, 300));
 }

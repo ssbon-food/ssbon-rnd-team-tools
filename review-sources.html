@@ -200,7 +200,7 @@
     const b=$('src-list');
     const r=await Promise.all([sb.from('review_sources').select('*').order('last_ingest_at',{ascending:false,nullsFirst:false}),sb.from('review_products').select('id,name').order('name'),sb.from('review_keyword_sets').select('id,name,pos,neg').order('updated_at',{ascending:false})]);
     if(r[0].error){b.innerHTML='<div class="sc-empty">불러오기 실패: '+esc(r[0].error.message)+' (db/review_sources.sql 실행 필요)</div>';return;}
-    SRC=r[0].data||[];PRODS=r[1].data||[];SETS=r[2].data||[];
+    SRC=(r[0].data||[]).filter(x=>!(x.product_name==='연결 테스트'&&!x.review_count));PRODS=r[1].data||[];SETS=r[2].data||[];
     if(!SRC.length){b.innerHTML='<div class="sc-empty">아직 수집된 리뷰가 없어요. 판매페이지에서 리뷰 추출 북마클릿을 실행하면 여기에 쌓여요.<br><span class="hint">관리자: 사용자 관리 → 리뷰 수집 연결 토큰 발급 → Apps Script에 등록</span></div>';return;}
     const ld=await latestDates();
     const pn=id=>(PRODS.find(p=>p.id===id)||{}).name||'',sn=id=>(SETS.find(s=>s.id===id)||{}).name||'';
@@ -244,7 +244,7 @@
   async function pageInit(){loadAll();}
 </script>
 <script>
-(function(){var BUILD='1.32.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.32.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
