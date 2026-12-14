@@ -18,7 +18,7 @@ window.__ssbonExtract = async (opts) => {
   let lastErr = '';
 
   // 후보 요청 형식으로 한 페이지를 불러와요
-  const makeCaller = (c) => {
+  const makeCaller = (c, quick) => {
     const url = c.url.startsWith('http') ? c.url : location.origin + c.url;
     const capHeaders = c.headers || {};
     let clientVer = capHeaders['x-client-version'] || capHeaders['X-Client-Version'] || null;
@@ -32,7 +32,8 @@ window.__ssbonExtract = async (opts) => {
         try { r = await fetch(url, { method: 'POST', headers: hd, credentials: 'include', body: JSON.stringify(body) }); }
         catch (e) { lastErr = '연결 실패'; diag.push(url.replace(location.origin, '') + ' 연결 실패'); return null; }
         if (r.status === 429) {
-          const w = 5 + retries * 5;
+          if (quick && retries >= 1) { diag.push(url.replace(location.origin, '') + ' 요청 제한(429)'); return null; }
+          const w = quick ? 3 : 5 + retries * 5;
           U.report('요청 제한 — ' + w + '초 기다리는 중 (' + (retries + 1) + '/5)', null, null);
           await sleep(w * 1000);
           continue;
@@ -53,7 +54,8 @@ window.__ssbonExtract = async (opts) => {
   const tryCands = async (cands) => {
     for (const c of cands) {
       const call = makeCaller(c);
-      const j = await call(1);
+      U.report('리뷰 목록 확인 중... (' + c.url.replace(location.origin, '').replace('/contents/reviews/query-pages', '') + ')', 0, 0);
+      const j = await makeCaller(c, true)(1);
       const isList = j && Array.isArray(j.contents) && (j.totalPages != null || j.totalElements != null);
       if (isList) { callPage = call; first = j; return true; }
       if (j && Array.isArray(j.contents)) { if (!weak) weak = { call, j }; diag.push(c.url.replace(location.origin, '') + ' 미리보기만 옴'); }
@@ -66,11 +68,34 @@ window.__ssbonExtract = async (opts) => {
   U.report('상품 정보 확인 중...', 0, 0);
   {
     const H = document.documentElement.innerHTML;
-    const pick = (re) => { const m = H.match(re); return m ? m[1] : null; };
     const tries = [];
-    const oNo = pick(/"originProductNo"\s*:\s*"?(\d+)"?/), cNo = pick(/"checkoutMerchantNo"\s*:\s*"?(\d+)"?/);
-    if (oNo && cNo) tries.push([cNo, oNo]);
-    const mNo = pick(/"payReferenceKey"\s*:\s*"?(\d+)"?/) || cNo;
+    const pick = (re) => { const m = H.match(re); return m ? m[1] : null; };
+    // 페이지가 들고 있는 상품 정보(window.__PRELOADED_STATE__ 등)에서 직접 찾기
+    const deep = (root, keys) => {
+      const out = {}; const seen = new Set(); const q = [root]; let n = 0;
+      while (q.length && n < 200000) {
+        const o = q.shift(); n++;
+        if (!o || typeof o !== 'object' || seen.has(o)) continue; seen.add(o);
+        for (const k of Object.keys(o)) {
+          const v = o[k];
+          if (keys.includes(k) && out[k] == null && (typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)))) out[k] = String(v);
+          else if (v && typeof v === 'object') q.push(v);
+        }
+        if (keys.every((k) => out[k] != null)) break;
+      }
+      return out;
+    };
+    try {
+      const st = window.__PRELOADED_STATE__ || window.__APOLLO_STATE__ || null;
+      if (st) {
+        const f = deep(st, ['originProductNo', 'checkoutMerchantNo', 'payReferenceKey']);
+        const m0 = f.checkoutMerchantNo || f.payReferenceKey;
+        if (f.originProductNo && m0) tries.push([m0, f.originProductNo]);
+      }
+    } catch (e) {}
+    const oNo = pick(/\\?"originProductNo\\?"\s*:\s*\\?"?(\d+)/), cNo = pick(/\\?"checkoutMerchantNo\\?"\s*:\s*\\?"?(\d+)/);
+    if (oNo && cNo && !tries.some((t) => t[0] === cNo && t[1] === oNo)) tries.push([cNo, oNo]);
+    const mNo = pick(/\\?"payReferenceKey\\?"\s*:\s*\\?"?(\d+)/) || cNo;
     const pNo = pick(/"storeKeepExclusiveProduct"\s*:\s*(?:true|false)\s*,\s*"productNo"\s*:\s*"?(\d+)"?/) || pick(/"sellerImmediateDiscountPolicyNo"\s*:\s*"SE_(\d+)"/);
     if (mNo && pNo && !(mNo === cNo && pNo === oNo)) tries.push([mNo, pNo]);
     for (const [m1, p1] of tries) { if (await tryCands(listCands(m1, p1))) break; }
