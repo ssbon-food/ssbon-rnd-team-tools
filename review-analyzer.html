@@ -947,7 +947,9 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
         await sb.from('review_analysis_items').delete().eq('analysis_id',lastSavedId).eq('polarity','none');
         const mc=n=>{const m=(NR.rowMeta||{})[n]||{};return{channel:m.channel||null,rating:(m.rating!=null?m.rating:null),review_date:m.date||null,purchase_option:m.option||null};};
         const rows=NR.sentRows.none.map(n=>Object.assign({analysis_id:lastSavedId,row_no:n,polarity:'none',keyword:null,review_text:rowText[n]||null},mc(n))).concat(got.map(it=>Object.assign({analysis_id:lastSavedId,row_no:it.row_no,polarity:it.polarity,keyword:it.keyword,review_text:rowText[it.row_no]||null},mc(it.row_no))));
-        for(let i=0;i<rows.length;i+=500){const{error}=await sb.from('review_analysis_items').insert(rows.slice(i,i+500));if(error)throw error;}
+        // DB에 없는 칸이 있으면 빼고 다시 저장 (예전 SQL을 안 돌린 경우)
+      let drop=[];const insRows=async part=>{for(let t=0;t<5;t++){const body=drop.length?part.map(r=>{const c=Object.assign({},r);drop.forEach(k=>delete c[k]);return c;}):part;const{error}=await sb.from('review_analysis_items').insert(body);if(!error)return;const m=(error.message||'').match(/'([a-z_]+)' column/);if(m&&['purchase_option','review_date','channel','record_id','rating'].includes(m[1])&&!drop.includes(m[1])){drop.push(m[1]);continue;}throw error;}};
+      for(let i=0;i<rows.length;i+=500){await insRows(rows.slice(i,i+500));}
         const posN=NR.agg.pos.reduce((s,x)=>s+x.count,0),negN=NR.agg.neg.reduce((s,x)=>s+x.count,0);
         await sb.from('review_analyses').update({summary:summaryObj(NR),pos_count:posN,neg_count:negN}).eq('id',lastSavedId);
       }catch(e){alert('보고서 저장 반영 실패: '+(e.message||e)+'\n화면의 결과는 바뀌었어요. [이름 변경]으로 새로 저장할 수 있어요.');}}
@@ -1177,7 +1179,8 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       const hit=new Set(items.map(it=>it.row_no));
       const rows=items.map(it=>Object.assign({analysis_id:rep.id,row_no:it.row_no,polarity:it.polarity,keyword:it.keyword,review_text:rowText[it.row_no]||null},mc(it.row_no)))
         .concat(targets.filter(r=>!hit.has(r.row_no)&&!failedRows.has(r.row_no)).map(r=>Object.assign({analysis_id:rep.id,row_no:r.row_no,polarity:'none',keyword:null,review_text:r.text||null},mc(r.row_no))));
-      for(let i=0;i<rows.length;i+=500){const{error}=await sb.from('review_analysis_items').insert(rows.slice(i,i+500));if(error)throw error;prog.textContent='저장 중... '+monNf(Math.min(rows.length,i+500))+'/'+monNf(rows.length);bar.style.width=Math.round(Math.min(rows.length,i+500)/rows.length*100)+'%';}
+      let drop=[];const insRows=async part=>{for(let t=0;t<5;t++){const body=drop.length?part.map(r=>{const c=Object.assign({},r);drop.forEach(k=>delete c[k]);return c;}):part;const{error}=await sb.from('review_analysis_items').insert(body);if(!error)return;const m=(error.message||'').match(/'([a-z_]+)' column/);if(m&&['purchase_option','review_date','channel','record_id','rating'].includes(m[1])&&!drop.includes(m[1])){drop.push(m[1]);continue;}throw error;}};
+      for(let i=0;i<rows.length;i+=500){await insRows(rows.slice(i,i+500));prog.textContent='저장 중... '+monNf(Math.min(rows.length,i+500))+'/'+monNf(rows.length);bar.style.width=Math.round(Math.min(rows.length,i+500)/rows.length*100)+'%';}
       await monLoadItems();
       const R=monShowReport(true);
       const posN=R.agg.pos.reduce((s,x)=>s+x.count,0),negN=R.agg.neg.reduce((s,x)=>s+x.count,0);
@@ -1240,7 +1243,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.37.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.37.3';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
