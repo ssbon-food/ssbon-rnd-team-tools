@@ -29,8 +29,10 @@ window.__ssbonExtract = async (opts) => {
       if (clientVer) hd['x-client-version'] = clientVer;
       for (let retries = 0; retries < 5; retries++) {
         let r;
-        try { r = await fetch(url, { method: 'POST', headers: hd, credentials: 'include', body: JSON.stringify(body) }); }
-        catch (e) { lastErr = '연결 실패'; diag.push(url.replace(location.origin, '') + ' 연결 실패'); return null; }
+        const ac = new AbortController(); const to = setTimeout(() => ac.abort(), quick ? 10000 : 20000);
+        try { r = await fetch(url, { method: 'POST', headers: hd, credentials: 'include', body: JSON.stringify(body), signal: ac.signal }); }
+        catch (e) { clearTimeout(to); lastErr = e && e.name === 'AbortError' ? '응답 없음' : '연결 실패'; if (!quick && retries < 2) { await sleep(3000); continue; } diag.push(url.replace(location.origin, '') + ' ' + lastErr); return null; }
+        clearTimeout(to);
         if (r.status === 429) {
           if (quick && retries >= 1) { diag.push(url.replace(location.origin, '') + ' 요청 제한(429)'); return null; }
           const w = quick ? 3 : 5 + retries * 5;
@@ -64,7 +66,7 @@ window.__ssbonExtract = async (opts) => {
     return false;
   };
 
-  // ===== 1순위: HTML에서 상품 번호 찾기 (스마트스토어·브랜드스토어 모두) =====
+  const htmlRoute = async () => {
   U.report('상품 정보 확인 중...', 0, 0);
   {
     const H = document.documentElement.innerHTML;
@@ -103,9 +105,9 @@ window.__ssbonExtract = async (opts) => {
       diag.push('HTML에서 상품 번호를 못 찾음');
     }
   }
+  };
 
-  // ===== 2순위: 리뷰 탭을 열어 페이지가 보내는 요청을 모두 잡아 시험 =====
-  if (!callPage) {
+  const captureRoute = async () => {
     window.__nvCaps = [];
     if (!window.__nvHooked) {
       window.__nvHooked = true;
@@ -144,11 +146,15 @@ window.__ssbonExtract = async (opts) => {
       return hit || null;
     };
     U.report('리뷰 탭 여는 중...', 0, 0);
+    const findAllView = () => [...document.querySelectorAll('a,button')].find((e) => /^리뷰\s*전체\s*보기/.test((e.textContent || '').trim())) || null;
+    let allClicked = false;
+    const clickAllView = () => { if (allClicked) return; const b = findAllView(); if (b) { allClicked = true; try { b.scrollIntoView({ block: 'center' }); } catch (e) {} b.click(); U.report('리뷰 전체보기 여는 중...', 0, 0); } };
     const rTab = findReviewTab();
     if (rTab) rTab.click(); else location.hash = '#REVIEW';
     await sleep(1500);
+    clickAllView();
     let waited = 0, dir = 1, pos = 0, tested = 0;
-    while (!callPage && waited < 30000) {
+    while (!callPage && waited < 20000) {
       const caps = window.__nvCaps || [];
       if (caps.length > tested) {
         // 목록용 요청(.../reviews/query-pages)을 먼저 시험
@@ -167,13 +173,20 @@ window.__ssbonExtract = async (opts) => {
       if (pos >= h - window.innerHeight) { pos = h - window.innerHeight; dir = -1; }
       if (pos <= Math.round(h * 0.3)) { pos = Math.round(h * 0.3); dir = 1; }
       window.scrollTo(0, pos);
-      if (waited % 3000 < 600) { const rt = findReviewTab(); if (rt) rt.click(); }
-      U.report('리뷰 영역 찾는 중... (' + Math.round(waited / 1000) + '초)', 0, 0);
+      clickAllView();
+      if (!allClicked && waited % 3000 < 600) { const rt = findReviewTab(); if (rt) rt.click(); }
+      U.report((allClicked ? '리뷰 전체보기 요청 기다리는 중... (' : '리뷰 영역 찾는 중... (') + Math.round(waited / 1000) + '초)', 0, 0);
       await sleep(600);
       waited += 600;
     }
     if (!callPage && !(window.__nvCaps || []).length) diag.push('리뷰 탭에서 요청을 못 잡음');
-  }
+  
+  };
+
+  // 브랜드스토어: '리뷰 전체보기'를 눌러 그 화면의 요청을 먼저 쓰고, 안 되면 페이지 안 번호로
+  // 스마트스토어: 페이지 안 번호 먼저, 안 되면 리뷰 탭 요청 캡처
+  if (isBrandStore) { await captureRoute(); if (!callPage) await htmlRoute(); }
+  else { await htmlRoute(); if (!callPage) await captureRoute(); }
   if (!callPage && weak) { callPage = weak.call; first = weak.j; }
   if (!callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
 
