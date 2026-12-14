@@ -4,7 +4,8 @@
   <div class="fl"><label>표시 이름</label><input type="text" id="ss-label" maxlength="120" placeholder="비워두면 추출된 상품명"></div>
   <div class="fl mt12"><label>판매페이지 주소</label><input type="url" id="ss-url" placeholder="https://"></div>
   <div class="fl mt12"><label>품목</label><select id="ss-prod" data-none="— 품목 미지정 —"></select></div>
-  <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:14px;"><button class="btn btn-primary btn-sm" id="ss-save">저장</button></div>
+  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><button class="btn btn-sm" id="ss-refetch" title="리뷰를 처음부터 다시 훑어 빠진 리뷰만 더해요 (이미 있는 리뷰는 그대로)">처음부터 다시 가져오기</button><button class="btn btn-primary btn-sm" id="ss-save">저장</button></div>
+  <p class="hint mt8" id="ss-refetch-hint">중간에 멈춰서 리뷰가 덜 모였을 때 눌러요. 처음부터 다시 훑어 <b>빠진 리뷰만</b> 더해요.</p>
 </div></div></div>
 <div class="modal-bg" id="kw-bg"><div class="modal"><div class="modal-head"><h3 id="kw-modal-title">리뷰</h3><button class="btn btn-sm" id="kw-close">닫기</button></div><div class="modal-body" id="kw-modal-body"></div></div></div>
 <div id="flash"></div>
@@ -381,6 +382,8 @@
   // 판매페이지 설정: 표시 이름·주소·품목
   function editSrc(s){$('ss-label').value=s.label||'';$('ss-url').value=s.url||'';
     $('ss-prod').innerHTML=prodOptions(s.product_id||'',$('ss-prod').dataset.none);
+    $('ss-refetch').style.display=$('ss-refetch-hint').style.display=canFetch(s)?'':'none';
+    $('ss-refetch').onclick=()=>{$('srcset-bg').classList.remove('show');startJobs([Object.assign(specOf(s),{since:''})]);};
     $('srcset-bg').classList.add('show');
     $('ss-save').onclick=async()=>{const u=$('ss-url').value.trim();if(u&&!/^https?:\/\//i.test(u)){flash('주소는 http로 시작해야 해요');return;}
       const pid=$('ss-prod').value==='__new'?'':$('ss-prod').value;
