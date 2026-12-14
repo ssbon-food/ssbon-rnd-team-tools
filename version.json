@@ -1,5 +1,5 @@
 {
-  "version": "1.32.1",
+  "version": "1.32.2",
   "date": "2026-12-14",
-  "note": "Apps Script 연결 진단(testSsbon)·로그"
+  "note": "북마클릿 추출 후 리뷰 수집함 자동 저장"
 }
