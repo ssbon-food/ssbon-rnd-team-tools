@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "순수본 리뷰 수집기",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "연구개발팀 업무도구의 리뷰 수집함에서 판매페이지 주소로 리뷰를 가져와요.",
   "permissions": [
     "scripting"

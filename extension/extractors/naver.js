@@ -45,13 +45,18 @@ window.__ssbonExtract = async (opts) => {
     };
   };
   // 후보를 차례로 시험해 첫 페이지가 정상으로 오는 것을 써요
-  let callPage = null, first = null;
+  let callPage = null, first = null, weak = null;
+  const LIST_PATHS = isBrandStore ? ['/n/v1/contents/reviews/query-pages', '/i/v1/contents/reviews/query-pages'] : ['/i/v1/contents/reviews/query-pages', '/n/v1/contents/reviews/query-pages'];
+  // '리뷰 전체보기'와 같은 형식의 목록 요청 후보 만들기
+  const listCands = (mNo, pNo) => LIST_PATHS.map((b) => ({ url: location.origin + b, payload: { checkoutMerchantNo: Number(mNo), originProductNo: Number(pNo), page: 1, pageSize: 20, reviewSearchSortType: 'REVIEW_RANKING' }, headers: null }));
   const tryCands = async (cands) => {
     for (const c of cands) {
       const call = makeCaller(c);
       const j = await call(1);
-      if (j && Array.isArray(j.contents)) { callPage = call; first = j; return true; }
-      if (j && !Array.isArray(j.contents)) diag.push(c.url.replace(location.origin, '') + ' 응답 형식 다름');
+      const isList = j && Array.isArray(j.contents) && (j.totalPages != null || j.totalElements != null);
+      if (isList) { callPage = call; first = j; return true; }
+      if (j && Array.isArray(j.contents)) { if (!weak) weak = { call, j }; diag.push(c.url.replace(location.origin, '') + ' 미리보기만 옴'); }
+      else if (j) diag.push(c.url.replace(location.origin, '') + ' 응답 형식 다름');
     }
     return false;
   };
@@ -60,17 +65,17 @@ window.__ssbonExtract = async (opts) => {
   U.report('상품 정보 확인 중...', 0, 0);
   {
     const H = document.documentElement.innerHTML;
-    let mNo = null, pNo = null;
-    const mk = H.match(/"payReferenceKey"\s*:\s*"?(\d+)"?/);
-    if (mk) mNo = mk[1];
-    let pm = H.match(/"storeKeepExclusiveProduct"\s*:\s*(?:true|false)\s*,\s*"productNo"\s*:\s*"?(\d+)"?/);
-    if (!pm) pm = H.match(/"sellerImmediateDiscountPolicyNo"\s*:\s*"SE_(\d+)"/);
-    if (pm) pNo = pm[1];
-    if (mNo && pNo) {
-      const payload = { checkoutMerchantNo: Number(mNo), originProductNo: Number(pNo), page: 1, pageSize: 20, reviewSearchSortType: 'REVIEW_RANKING' };
-      const bases = isBrandStore ? ['/n/v1/contents/reviews/query-pages', '/i/v1/contents/reviews/query-pages'] : ['/i/v1/contents/reviews/query-pages', '/n/v1/contents/reviews/query-pages'];
-      await tryCands(bases.map((b) => ({ url: location.origin + b, payload, headers: null })));
-    } else diag.push('HTML에서 상품 번호를 못 찾음');
+    const pick = (re) => { const m = H.match(re); return m ? m[1] : null; };
+    const tries = [];
+    const oNo = pick(/"originProductNo"\s*:\s*"?(\d+)"?/), cNo = pick(/"checkoutMerchantNo"\s*:\s*"?(\d+)"?/);
+    if (oNo && cNo) tries.push([cNo, oNo]);
+    const mNo = pick(/"payReferenceKey"\s*:\s*"?(\d+)"?/) || cNo;
+    const pNo = pick(/"storeKeepExclusiveProduct"\s*:\s*(?:true|false)\s*,\s*"productNo"\s*:\s*"?(\d+)"?/) || pick(/"sellerImmediateDiscountPolicyNo"\s*:\s*"SE_(\d+)"/);
+    if (mNo && pNo && !(mNo === cNo && pNo === oNo)) tries.push([mNo, pNo]);
+    for (const [m1, p1] of tries) { if (await tryCands(listCands(m1, p1))) break; }
+    if (!tries.length) {
+      diag.push('HTML에서 상품 번호를 못 찾음');
+    }
   }
 
   // ===== 2순위: 리뷰 탭을 열어 페이지가 보내는 요청을 모두 잡아 시험 =====
@@ -123,7 +128,13 @@ window.__ssbonExtract = async (opts) => {
         // 목록용 요청(.../reviews/query-pages)을 먼저 시험
         const fresh = caps.slice(tested); tested = caps.length;
         fresh.sort((a, b) => (/\/reviews\/query-pages(\?|$)/.test(b.url) ? 1 : 0) - (/\/reviews\/query-pages(\?|$)/.test(a.url) ? 1 : 0));
-        if (await tryCands(fresh)) break;
+        const conv = [];
+        for (const c of fresh) {
+          const p = c.payload || {};
+          const m2 = p.checkoutMerchantNo || p.merchantNo, o2 = p.originProductNo || (Array.isArray(p.originProductNos) ? p.originProductNos[0] : null);
+          if (m2 && o2) conv.push(...listCands(m2, o2).map((x) => Object.assign(x, { headers: c.headers })));
+        }
+        if (await tryCands(conv.concat(fresh))) break;
       }
       const h = document.body.scrollHeight;
       pos += dir * Math.round(h / 10);
@@ -137,6 +148,7 @@ window.__ssbonExtract = async (opts) => {
     }
     if (!callPage && !(window.__nvCaps || []).length) diag.push('리뷰 탭에서 요청을 못 잡음');
   }
+  if (!callPage && weak) { callPage = weak.call; first = weak.j; }
   if (!callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
 
   const buildNote = (it) => {
