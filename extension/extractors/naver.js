@@ -15,6 +15,7 @@ window.__ssbonExtract = async (opts) => {
   const sleep = U.sleep;
   const isBrandStore = location.hostname.includes('brand.naver.com');
   const diag = []; // 실패할 때 원인을 보여주기 위한 기록
+  let lastErr = '';
 
   // 후보 요청 형식으로 한 페이지를 불러와요
   const makeCaller = (c) => {
@@ -29,14 +30,14 @@ window.__ssbonExtract = async (opts) => {
       for (let retries = 0; retries < 5; retries++) {
         let r;
         try { r = await fetch(url, { method: 'POST', headers: hd, credentials: 'include', body: JSON.stringify(body) }); }
-        catch (e) { diag.push(url.replace(location.origin, '') + ' 연결 실패'); return null; }
+        catch (e) { lastErr = '연결 실패'; diag.push(url.replace(location.origin, '') + ' 연결 실패'); return null; }
         if (r.status === 429) {
           const w = 5 + retries * 5;
           U.report('요청 제한 — ' + w + '초 기다리는 중 (' + (retries + 1) + '/5)', null, null);
           await sleep(w * 1000);
           continue;
         }
-        if (!r.ok || r.status === 204) { if (page === 1) diag.push(url.replace(location.origin, '') + ' HTTP ' + r.status); return null; }
+        if (!r.ok || r.status === 204) { lastErr = 'HTTP ' + r.status; if (page === 1) diag.push(url.replace(location.origin, '') + ' HTTP ' + r.status); return null; }
         const txt = await r.text();
         if (!txt) return null;
         try { return JSON.parse(txt); } catch (e) { return null; }
@@ -161,7 +162,7 @@ window.__ssbonExtract = async (opts) => {
   };
 
   const all = [];
-  let reachedOld = false;
+  let reachedOld = false, stopAt = 0;
   const push = (items) => {
     for (const it of items) {
       if (target > 0 && all.length >= target) break;
@@ -185,13 +186,22 @@ window.__ssbonExtract = async (opts) => {
   U.report('1페이지 · 누적 ' + all.length + '건', U.pct(all.length, target, 1, tp), all.length);
   if (!reachedOld && !(target > 0 && all.length >= target) && first.last !== true) {
     for (let i = 2; i <= maxPage; i++) {
-      await sleep(500);
-      const d = await callPage(i);
-      if (!d || !d.contents || !d.contents.length) break;
+      await sleep(600 + Math.random() * 500);
+      let d = await callPage(i);
+      // 중간에 빈 응답·오류가 오면 쉬었다가 다시 (전체 페이지 수를 알 때만)
+      for (let t = 0; t < 4 && (!d || !d.contents || !d.contents.length) && totalPages && i <= totalPages; t++) {
+        const w = 3 + t * 4;
+        U.report(i + '페이지에서 잠시 막혔어요 — ' + w + '초 뒤 다시 시도 (' + (t + 1) + '/4)', null, null);
+        await sleep(w * 1000);
+        d = await callPage(i);
+      }
+      if (!d || !d.contents || !d.contents.length) { if (totalPages && i <= totalPages) stopAt = i; break; }
       push(d.contents);
       U.report(i + '페이지 · 누적 ' + all.length + '건' + (totalPages ? ' / ' + totalPages + '페이지' : ''), U.pct(all.length, target, i, tp), all.length);
       if (reachedOld || (target > 0 && all.length >= target) || d.last === true) break;
     }
   }
-  return { productName, rows: all };
+  let warning = '';
+  if (stopAt) warning = stopAt + '페이지에서 멈췄어요 (' + (lastErr || '빈 응답') + '). 전체 ' + (first.totalElements ? first.totalElements.toLocaleString('ko-KR') + '건 중 ' : '') + all.length + '건만 가져왔어요. 잠시 뒤 다시 가져오면 빠진 리뷰가 채워져요.';
+  return { productName, rows: all, warning };
 };
