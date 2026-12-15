@@ -93,7 +93,7 @@
     mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px;}
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
-  <link rel="stylesheet" href="review-collect.css?v=1.45.0" />
+  <link rel="stylesheet" href="review-collect.css?v=1.45.1" />
 <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="rv" data-page="library">
@@ -172,7 +172,20 @@
   function escRe(s){return (s||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
   function truncate(s,n){s=s||'';return s.length>n?s.slice(0,n)+'…':s;}
   function hl(full,terms){const f=esc(full||'');if(!terms||!terms.length)return f;const t=terms.filter(x=>x&&(''+x).length>=2).map(x=>escRe(esc(x))).sort((a,b)=>b.length-a.length);if(!t.length)return f;try{return f.replace(new RegExp('('+t.join('|')+')','g'),'<mark>$1</mark>');}catch(e){return f;}}
-  function rvMetaLine(m,e){const p=[];if(e&&e.tag)p.push(`<span class="rv-tag">${esc(e.tag)}</span>`);if(m){if(m.channel)p.push(`<span class="rv-ch">${esc(m.channel)}</span>`);if(m.date)p.push(`<span>${esc(m.date)}</span>`);if(m.rating!=null&&m.rating!=='')p.push(`<span class="rv-star">★${esc(m.rating)}</span>`);if(m.option)p.push(`<span class="rv-opt">옵션 ${esc(m.option)}</span>`);}return p.join('');}
+  // 카카오(톡딜 · 선물하기) 별점은 4점 만점 → 통계는 5점 기준으로 바꿔요: 1→1, 2→2.33, 3→3.67, 4→5 (1+(별점-1)×4/3)
+  const isKakaoCh=ch=>/카카오|kakao/i.test(String(ch||''));
+  const KAKAO_TT='카카오톡딜 · 카카오 선물하기 별점은 4점 만점이라, 5점 기준으로 바꿔 계산했어요 (1→1, 2→2.33, 3→3.67, 4→5).';
+  function rate5(v,ch){if(v==null||v===''||isNaN(+v))return v==null||v===''?null:v;const n=+v;if(isKakaoCh(ch)&&Number.isInteger(n)&&n>=1&&n<=4)return Math.round((1+(n-1)*4/3)*100)/100;return n;}
+  function starHTML(v,ch){const n=+v;if(!isKakaoCh(ch)||isNaN(n))return `<span class="rv-star">★${esc(v)}</span>`;
+    const raw=Number.isInteger(n)&&n<=4?n:Math.round(1+(n-1)*3/4),c=rate5(raw,ch);
+    return `<span class="rv-star" data-tt="카카오 별점은 4점 만점이에요. ${raw}점(4점 만점) → 5점 기준 ${c}점으로 바꿔 통계에 써요.">★${c} <small>(${raw}/4)</small></span>`;}
+  // 5점 기준 변환이 들어가기 전(v1.42.1, 2026-12-15 09:32)에 저장된 보고서의 카카오 평균 별점 → 5점 기준으로 고쳐 보여주고, 내 보고서면 저장도 고쳐 둬요
+  const R5_CUT='2026-12-15T00:32:00Z';
+  function kakaoFix(s,at){s=s||{};const cr=s.chanRating||{},ks=Object.keys(cr).filter(isKakaoCh);if(s.r5||!ks.length||!at||String(at)>=R5_CUT)return null;
+    const ns=Object.assign({},s,{chanRating:Object.assign({},cr),r5:1}),cs=s.chanStats||{};let d=0;
+    ks.forEach(k=>{const a=+cr[k];if(isNaN(a)||a>4)return;const b=1+(a-1)*4/3;ns.chanRating[k]=b;d+=(b-a)*(+cs[k]||0);});
+    if(s.ratingAvg!=null&&s.ratingN)ns.ratingAvg=Math.min(5,(+s.ratingAvg)+d/s.ratingN);return ns;}
+  function rvMetaLine(m,e){const p=[];if(e&&e.tag)p.push(`<span class="rv-tag">${esc(e.tag)}</span>`);if(m){if(m.channel)p.push(`<span class="rv-ch">${esc(m.channel)}</span>`);if(m.date)p.push(`<span>${esc(m.date)}</span>`);if(m.rating!=null&&m.rating!=='')p.push(starHTML(m.rating,m.channel));if(m.option)p.push(`<span class="rv-opt">옵션 ${esc(m.option)}</span>`);}return p.join('');}
   function showReviewModal(title,list,rt,terms,meta){meta=meta||((typeof curView!=='undefined'&&curView&&curView.meta)||{});$('kw-modal-title').textContent=title;$('kw-modal-body').innerHTML=list.length?list.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div class="rv-meta"><b>#${esc(e.row_no)}</b>${rvMetaLine(meta[e.row_no],e)}</div><div style="font-size:13px;margin-top:6px;line-height:1.7;">${hl(rt[e.row_no]||'',e.terms||terms)}</div></div>`).join(''):'<div class="sc-empty">표시할 리뷰가 없습니다. (원본 보고서가 삭제됐거나, 리뷰 원문이 연결되지 않은 공유 보고서일 수 있어요)</div>';$('kw-bg').classList.add('show');}
   (function(){var k=$('kw-close');if(k){k.addEventListener('click',()=>$('kw-bg').classList.remove('show'));$('kw-bg').addEventListener('click',e=>{if(e.target.id==='kw-bg')$('kw-bg').classList.remove('show');});}})();
   let me=null,canEdit=false;
@@ -363,7 +376,7 @@
     const S=R.sentRows||{},meta=R.rowMeta||{};const rows=[...(S.pos||[]),...(S.neg||[]),...(S.mix||[]),...(S.none||[])].filter(n=>!ch||((meta[n]||{}).channel===ch));
     const P=new Set([...(S.pos||[]),...(S.mix||[])]),Ng=new Set([...(S.neg||[]),...(S.mix||[])]);
     let kwSet=null;if(perMetric!=='sent'){const[pol,...k]=perMetric.split(':');kwSet=new Set((((R.ev||{})[pol]||{})[k.join(':')]||[]).map(e=>e.row_no));}
-    const B={};rows.forEach(n=>{const k=perKey((meta[n]||{}).date,g);if(!k)return;const b=B[k]=B[k]||{k,n:0,p:0,ng:0,none:0,rs:0,rn:0,kw:0,L:{all:[],p:[],ng:[],none:[],kw:[]}};b.n++;b.L.all.push(n);if(P.has(n)){b.p++;b.L.p.push(n);}if(Ng.has(n)){b.ng++;b.L.ng.push(n);}if(!P.has(n)&&!Ng.has(n)){b.none++;b.L.none.push(n);}const r=(meta[n]||{}).rating;if(r!=null&&r!==''){b.rs+=+r;b.rn++;}if(kwSet&&kwSet.has(n)){b.kw++;b.L.kw.push(n);}});
+    const B={};rows.forEach(n=>{const k=perKey((meta[n]||{}).date,g);if(!k)return;const b=B[k]=B[k]||{k,n:0,p:0,ng:0,none:0,rs:0,rn:0,kw:0,L:{all:[],p:[],ng:[],none:[],kw:[]}};b.n++;b.L.all.push(n);if(P.has(n)){b.p++;b.L.p.push(n);}if(Ng.has(n)){b.ng++;b.L.ng.push(n);}if(!P.has(n)&&!Ng.has(n)){b.none++;b.L.none.push(n);}const r=rate5((meta[n]||{}).rating,(meta[n]||{}).channel);if(r!=null&&r!==''){b.rs+=+r;b.rn++;}if(kwSet&&kwSet.has(n)){b.kw++;b.L.kw.push(n);}});
     return Object.values(B).sort((a,b)=>a.k.localeCompare(b.k));
   }
   function perChart(list){
@@ -412,7 +425,7 @@
     const sr={pos:S.pos.filter(ok),neg:S.neg.filter(ok),mix:S.mix.filter(ok),none:S.none.filter(ok)};
     const ev={pos:{},neg:{}},agg={pos:[],neg:[]};
     ['pos','neg'].forEach(pol=>{Object.entries((R.ev||{})[pol]||{}).forEach(([k,l])=>{const f=l.filter(e=>ok(e.row_no));if(f.length){ev[pol][k]=f;agg[pol].push({keyword:k,count:f.length});}});agg[pol].sort((a,b)=>b.count-a.count);});
-    const all=Object.keys(RM).filter(n=>ok(n));let rs=0,rn=0;const ds=[];all.forEach(n=>{const m=RM[n];if(m.rating!=null&&m.rating!==''){rs+=+m.rating;rn++;}const d=isoD(m.date);if(d)ds.push(d);});ds.sort();
+    const all=Object.keys(RM).filter(n=>ok(n));let rs=0,rn=0;const ds=[];all.forEach(n=>{const m=RM[n];if(m.rating!=null&&m.rating!==''){rs+=+rate5(m.rating,m.channel);rn++;}const d=isoD(m.date);if(d)ds.push(d);});ds.sort();
     const analyzedN=sr.pos.length+sr.neg.length+sr.mix.length+sr.none.length;
     const total=(F.ch&&!F.from&&!F.to&&R.chanBreak&&R.chanBreak[F.ch])?R.chanBreak[F.ch].total:Math.max(all.length,analyzedN);
     return Object.assign({},R,{agg,ev,sentRows:sr,sentSplit:{pos:sr.pos.length,neg:sr.neg.length,mix:sr.mix.length,none:sr.none.length},analyzedN,review_count:total,ratingAvg:rn?rs/rn:null,ratingN:rn,dateFrom:ds[0]||'',dateTo:ds[ds.length-1]||'',_rowsOk:ok});
@@ -460,7 +473,7 @@
     const rAvg=cb?((R.chanRating||{})[filterCh]):D.ratingAvg;
     const kpi=(l,v)=>`<div class="rep-kpi"><span>${l}</span><b>${v}</b></div>`;
     html+=`<div class="rep-ov"><div class="rep-title">${esc(R.product_name||'')}${isF?`<span class="rep-chf">필터 적용 중 <a href="#" id="back-all">✕ 해제</a></span>`:''}</div>`
-      +`<div class="rep-kpis">${kpi('리뷰 기간',(from&&to)?fmtDate(from)+' ~ '+fmtDate(to):'-')}${kpi('전체 리뷰',(total||0).toLocaleString('ko-KR')+'건')}${kpi('분석 대상',N.toLocaleString('ko-KR')+'건')}${kpi('평균 별점',rAvg!=null?'★'+(+rAvg).toFixed(1):'-')}${!isF&&R.set_name?kpi('키워드 사전',esc(R.set_name)):''}</div>`;
+      +`<div class="rep-kpis">${kpi('리뷰 기간',(from&&to)?fmtDate(from)+' ~ '+fmtDate(to):'-')}${kpi('전체 리뷰',(total||0).toLocaleString('ko-KR')+'건')}${kpi('분석 대상',N.toLocaleString('ko-KR')+'건')}${(Object.values(R.rowMeta||{}).some(m=>m&&isKakaoCh(m.channel)&&m.rating!=null)&&(!filterCh||isKakaoCh(filterCh))?`<div class="rep-kpi" data-tt="${KAKAO_TT}"><span>평균 별점 ⓘ</span><b>${rAvg!=null?'★'+(+rAvg).toFixed(1):'-'}</b></div>`:kpi('평균 별점',rAvg!=null?'★'+(+rAvg).toFixed(1):'-'))}${!isF&&R.set_name?kpi('키워드 사전',esc(R.set_name)):''}</div>`;
     if(!F.ch){
       const chs=Object.keys(R.chanBreak||{}).sort((a,b)=>R.chanBreak[b].total-R.chanBreak[a].total);
       if(chs.length){
@@ -468,7 +481,7 @@
         const hasOpt=Object.keys(om).length>0;
         let t=`<details class="rep-tg"><summary><b>채널 통계</b><span class="hint">${chs.length}개 채널 · ${chs.map(c=>esc(c)+' '+R.chanBreak[c].total.toLocaleString('ko-KR')).join(' · ')}</span></summary><table class="agg rep-ch"><thead><tr><th>채널 / 구매옵션</th><th class="n" style="width:70px;">리뷰</th><th class="n" style="width:70px;">분석대상</th><th class="n" style="width:110px;">긍정 리뷰</th><th class="n" style="width:110px;">부정 리뷰</th><th class="n" style="width:56px;">별점</th><th class="n" style="width:190px;">기간</th></tr></thead><tbody>`;
         const SR=D.sentRows||null,RM=R.rowMeta||{},okR=D._rowsOk||null;
-        chs.forEach(ch=>{let c=R.chanBreak[ch];if(okR){let t=0,rs=0,rn=0;const ds=[];Object.entries(RM).forEach(([rn0,m])=>{if(m&&m.channel===ch&&okR(rn0)){t++;if(m.rating!=null&&m.rating!==''){rs+=+m.rating;rn++;}const d=isoD(m.date);if(d)ds.push(d);}});ds.sort();c=Object.assign({},c,{total:t,from:ds[0]||'',to:ds[ds.length-1]||'',_r:rn?rs/rn:null});}let sp=okR?null:c.split;if(!sp&&SR){sp={pos:0,neg:0,mix:0,none:0};['pos','neg','mix','none'].forEach(k=>(SR[k]||[]).forEach(n=>{if((RM[n]||{}).channel===ch)sp[k]++;}));}
+        chs.forEach(ch=>{let c=R.chanBreak[ch];if(okR){let t=0,rs=0,rn=0;const ds=[];Object.entries(RM).forEach(([rn0,m])=>{if(m&&m.channel===ch&&okR(rn0)){t++;if(m.rating!=null&&m.rating!==''){rs+=+rate5(m.rating,m.channel);rn++;}const d=isoD(m.date);if(d)ds.push(d);}});ds.sort();c=Object.assign({},c,{total:t,from:ds[0]||'',to:ds[ds.length-1]||'',_r:rn?rs/rn:null});}let sp=okR?null:c.split;if(!sp&&SR){sp={pos:0,neg:0,mix:0,none:0};['pos','neg','mix','none'].forEach(k=>(SR[k]||[]).forEach(n=>{if((RM[n]||{}).channel===ch)sp[k]++;}));}
           const base=sp?((sp.pos+sp.neg+sp.mix+sp.none)||c.analyzed||1):(c.analyzed||1),pR=sp?sp.pos+sp.mix:c.posN,nR=sp?sp.neg+sp.mix:c.negN,pp=(pR/base*100).toFixed(1),np=(nR/base*100).toFixed(1),rt=okR?(c._r!=null?'★'+c._r.toFixed(1):'-'):((R.chanRating&&R.chanRating[ch]!=null)?'★'+R.chanRating[ch].toFixed(1):'-');
           t+=`<tr class="rep-chrow"><td><a href="#" class="chlink" data-ch="${esc(ch)}" title="이 채널만 보기">${esc(ch)}</a></td><td class="n">${c.total.toLocaleString('ko-KR')}</td><td class="n">${(sp?base:(c.analyzed||0)).toLocaleString('ko-KR')}</td><td class="n">${sp?pR.toLocaleString('ko-KR')+' ('+pp+'%)':'-'}</td><td class="n">${sp?nR.toLocaleString('ko-KR')+' ('+np+'%)':'-'}</td><td class="n">${rt}</td><td class="n" style="font-size:11.5px;">${c.from?fmtDate(c.from)+' ~ '+fmtDate(c.to):'-'}</td></tr>`;
           Object.entries(om[ch]||{}).sort((a,b)=>b[1]-a[1]).forEach(([o,v])=>{t+=`<tr class="rep-optrow"><td>└ ${esc(o)}</td><td class="n">${v.toLocaleString('ko-KR')}</td><td></td><td></td><td></td><td></td><td></td></tr>`;});});
@@ -544,20 +557,39 @@
   const nf=n=>(+n||0).toLocaleString('ko-KR');
   const pctOf=(a,b)=>b?Math.round(a/b*100):0;
   // 보고서 카드의 숫자 줄 · 키워드 줄
-  function statsOf(r){const s=r.summary||{},sp=s.sentSplit,tot=sp?sp.pos+sp.neg+sp.mix+sp.none:0;
-    const st=[`<span class="st">리뷰 <b>${nf(r.review_count)}</b></span>`];if(s.ratingAvg!=null)st.push(`<span class="st"><b>★ ${(+s.ratingAvg).toFixed(2)}</b></span>`);
+  function statsOf(r){const s=r._s||r.summary||{},sp=s.sentSplit,tot=sp?sp.pos+sp.neg+sp.mix+sp.none:0;
+    const st=[`<span class="st">리뷰 <b>${nf(r.review_count)}</b></span>`];if(s.ratingAvg!=null){const kk=Object.keys(s.chanRating||{}).some(isKakaoCh)||isKakaoCh(r.channel);st.push(`<span class="st"${kk?tip(KAKAO_TT):''}><b>★ ${(+s.ratingAvg).toFixed(2)}</b>${kk?' ⓘ':''}</span>`);}
     if(sp&&tot)st.push(`<span class="st pos">긍정 <b>${pctOf(sp.pos+sp.mix,tot)}%</b></span><span class="st neg">부정 <b>${pctOf(sp.neg+sp.mix,tot)}%</b></span>`);
     else st.push(`<span class="st pos">긍정 키워드 <b>${nf(r.pos_count)}</b></span><span class="st neg">부정 키워드 <b>${nf(r.neg_count)}</b></span>`);
     const kw=(L,pol)=>(L||[]).slice(0,3).map((k,i)=>`<span class="kw-c ${pol} kw-ro"><i>${i+1}</i><span>${esc(k.keyword)}</span><em>${nf(k.count)}</em></span>`).join('')||'<span class="hint">없음</span>';
     const hasKw=(s.pos&&s.pos.length)||(s.neg&&s.neg.length);
     return `<div class="mc-stats">${st.join('')}</div>`+(hasKw?`<div class="mc-kw"><span class="kl pos">긍정</span><div class="kws">${kw(s.pos,'pos')}</div></div><div class="mc-kw"><span class="kl neg">부정</span><div class="kws">${kw(s.neg,'neg')}</div></div>`:'');}
   function cardHTML(o){return `<div class="mc" data-q="${esc((o.q||'').toLowerCase())}"><div class="mc-head"><div class="mc-name"><a class="mc-link" href="#" ${o.open}${tip(o.tip+'<div class="tc-f">눌러서 보고서 보기</div>')}>${esc(o.title)}</a>${o.badges||''}</div><div class="mc-btns">${o.btns||''}</div></div>${o.body||''}</div>`;}
-  // 카드들을 구획으로: 비교 보고서 먼저, 그다음 품목별(최근에 저장한 품목 먼저)
+  // 상위 구획 = 그룹(모니터링 그룹 · 조사), 그 안에 품목별로 보고서 카드
+  let GX=null;
+  async function loadGX(){if(GX)return GX;const g={prods:[],projs:[],mgs:[]};
+    try{const{data}=await sb.from('review_products').select('*');g.prods=data||[];}catch(_){}
+    try{const{data}=await sb.from('review_projects').select('*').order('updated_at',{ascending:false});g.projs=data||[];}catch(_){}
+    try{const{data}=await sb.from('review_mon_groups').select('name,sort').order('sort');g.mgs=data||[];}catch(_){}
+    g.byId={};g.byName={};g.prods.forEach(x=>{g.byId[x.id]=x;if(!g.byName[x.name])g.byName[x.name]=x;});return GX=g;}
+  const NOGRP={key:'none',name:'그룹 없음',kind:'',ord:9e6};
+  function grpOfProd(x){const g=GX;if(!x)return NOGRP;
+    if(x.is_own){const nm=x.mon_group||'';const i=g.mgs.findIndex(m=>m.name===nm);return {key:'m:'+nm,name:nm||'자사 품목',kind:'모니터링',ord:nm?(i>=0?i:5e5):6e5};}
+    const pi=g.projs.findIndex(p=>p.id===x.project_id);if(pi>=0){const pj=g.projs[pi];return {key:'p:'+pj.id,name:pj.name,kind:pj.archived?'종료한 조사':'조사',ord:(pj.archived?8e6:1e6)+pi};}
+    return NOGRP;}
+  function placeReport(r){const g=GX,x=g.byId[r.product_id]||g.byName[r.product_name]||null,G=grpOfProd(x),nm=(x&&x.name)||r.product_name||cleanTitle(r.title,r)||'품목 없음';
+    return {G,sub:nm,subOrd:x&&x.mon_sort!=null?x.mon_sort:1e6};}
+  function placeCmp(r){const pi=GX.projs.findIndex(p=>p.cmp_id&&p.cmp_id===r.id);if(pi<0)return {G:{key:'cmp',name:'비교 보고서',kind:'',ord:-1},sub:'',subOrd:0};
+    const pj=GX.projs[pi];return {G:{key:'p:'+pj.id,name:pj.name,kind:pj.archived?'종료한 조사':'조사',ord:(pj.archived?8e6:1e6)+pi},sub:'비교 보고서',subOrd:-1};}
   function sectionsHTML(cards){const q=LV.q.trim().toLowerCase(),L=cards.filter(c=>!q||c.q.toLowerCase().includes(q));
     if(!L.length)return '<div class="sc-empty">'+(q?'검색에 맞는 보고서가 없어요.':(LV.tab==='mine'?'저장된 보고서가 없어요. 리뷰 분석기나 품목 모니터링에서 보관함에 저장하면 여기에 모여요.':'공유된 보고서가 없어요.'))+'</div>';
-    const by=new Map();L.forEach(c=>{if(!by.has(c.grp))by.set(c.grp,[]);by.get(c.grp).push(c);});
-    const keys=[...by.keys()].sort((a,b)=>(b==='비교 보고서')-(a==='비교 보고서')||String(by.get(b)[0].t).localeCompare(String(by.get(a)[0].t)));
-    return keys.map(k=>`<details class="mg" open><summary><span class="mg-n">${esc(k)}</span><span class="hint">${by.get(k).length}개</span></summary><div class="mc-grid">${by.get(k).map(c=>c.h).join('')}</div></details>`).join('');}
+    const G=new Map();L.forEach(c=>{const k=c.pl.G.key;if(!G.has(k))G.set(k,{G:c.pl.G,subs:new Map()});const S=G.get(k).subs;if(!S.has(c.pl.sub))S.set(c.pl.sub,{ord:c.pl.subOrd,cards:[]});S.get(c.pl.sub).cards.push(c);});
+    const gs=[...G.values()].sort((a,b)=>a.G.ord-b.G.ord||a.G.name.localeCompare(b.G.name,'ko'));
+    return gs.map(g=>{const subs=[...g.subs.entries()].sort((a,b)=>a[1].ord-b[1].ord||a[0].localeCompare(b[0],'ko')),nR=subs.reduce((n,x)=>n+x[1].cards.length,0),np=subs.filter(x=>x[0]!=='비교 보고서').length,flat=g.G.key==='cmp';
+      const cls=g.G.key==='none'?' none':g.G.kind==='종료한 조사'?' none arc':'';
+      return `<details class="mg${cls}"${g.G.kind==='종료한 조사'&&!q?'':' open'}><summary><span class="mg-n">${esc(g.G.name)}</span>${g.G.kind?`<span class="mb gray">${g.G.kind}</span>`:''}<span class="hint">${flat?'':'품목 '+np+' · '}보고서 ${nR}</span></summary>`
+        +(flat?`<div class="mc-grid">${subs[0][1].cards.sort((a,b)=>String(b.t).localeCompare(String(a.t))).map(c=>c.h).join('')}</div>`
+          :subs.map(([nm,x])=>`<div class="lb-sub"><span class="lb-sn">${esc(nm)}</span><span class="hint">${x.cards.length}</span></div><div class="mc-grid">${x.cards.sort((a,b)=>String(b.t).localeCompare(String(a.t))).map(c=>c.h).join('')}</div>`).join(''))+`</details>`;}).join('');}
   function selectTab(t){LV.tab=t;document.querySelectorAll('#lb-tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));t==='mine'?renderMine():renderShared();}
   document.querySelectorAll('#lb-tabs [data-tab]').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
   let LCACHE=null;$('lb-q').addEventListener('input',()=>{LV.q=$('lb-q').value;if(LCACHE)LCACHE();});
@@ -565,17 +597,18 @@
   async function renderMine(){const b=$('list');b.innerHTML='<div class="sc-empty">불러오는 중...</div>';const{data,error}=await sb.from('review_analyses').select('id,user_id,title,product_id,product_name,channel,review_count,pos_count,neg_count,summary,model,created_at').eq('user_id',me.id).or('kind.is.null,kind.neq.monitor').order('created_at',{ascending:false});if(error){b.innerHTML='<div class="sc-empty">실패</div>';return;}
     let sharedMap={};try{await loadShareCands();}catch(e){}try{const{data:sh}=await sb.from('shared_review_analyses').select('*').eq('shared_by',me.id);(sh||[]).forEach(x=>{const k=x.source_id||('t:'+x.title);(sharedMap[k]=sharedMap[k]||[]).push(x);});}catch(e){}
     const oldOf=r=>sharedMap[r.id]||sharedMap['t:'+r.title]||[],tgtOf=ol=>ol.some(o=>o.shared_with==null)?null:[...new Set(ol.flatMap(o=>o.shared_with||[]))];
+    await loadGX();fixAll(data,'review_analyses');
     let cmps=[];try{const{data:cd}=await sb.from('review_comparisons').select('*').eq('user_id',me.id).order('updated_at',{ascending:false});cmps=cd||[];}catch(_){}
     const draw=()=>{TIP={};
       const cards=(data||[]).map((r,i)=>{const ol=oldOf(r),sh=ol.length>0,t=cleanTitle(r.title,r);
-        return {t:r.created_at,grp:r.product_name||t||'품목 없음',q:[t,r.product_name,r.channel].join(' '),h:cardHTML({title:t,q:'',open:`data-open="${i}"`,
+        const pl=placeReport(r);return {t:r.created_at,pl,q:[t,r.product_name,r.channel,pl.G.name].join(' '),h:cardHTML({title:t,q:'',open:`data-open="${i}"`,
           tip:tipRow('품목',esc(r.product_name||'-'))+tipRow('채널',esc(r.channel||'-'))+tipRow('저장',esc(when(r.created_at)))+(s=>s.set_name?tipRow('키워드 사전',esc(s.set_name)):'')(r.summary||{})+(sh?tipRow('공유',esc(shareTargetText(tgtOf(ol)))):''),
           badges:sh?`<span class="mb blue"${tip('공유 대상: '+esc(shareTargetText(tgtOf(ol))))}>🌐 공유 중</span>`:'',
           btns:`<button class="btn btn-sm" data-share="${i}">공유</button><button class="btn btn-sm btn-ico" data-ren="${i}" title="이름 수정 · 삭제">⚙</button>`,body:statsOf(r)})};});
-      cmps.forEach((r,i)=>cards.push({t:r.updated_at||r.created_at,grp:'비교 보고서',q:r.title,h:cardHTML({title:r.title,open:`data-copen="${i}"`,
+      cmps.forEach((r,i)=>{const pl=placeCmp(r);cards.push({t:r.updated_at||r.created_at,pl,q:r.title+' '+pl.G.name,h:cardHTML({title:r.title,open:`data-copen="${i}"`,
         tip:tipRow('비교한 품목',(r.refs||[]).length+'개')+tipRow('자사 기준',r.base_idx>=0?'지정':'없음')+tipRow('AI 인사이트',r.insights?'있음':'없음')+tipRow('저장',esc(when(r.updated_at||r.created_at)))+(r.is_shared?tipRow('공유',esc(shareTargetText(r.shared_with==null?null:r.shared_with))):''),
         badges:`<span class="mb gray">품목 ${(r.refs||[]).length}개</span>${r.insights?'<span class="mb blue">✨ 인사이트</span>':''}${r.is_shared?`<span class="mb blue"${tip('공유 대상: '+esc(shareTargetText(r.shared_with==null?null:r.shared_with)))}>🌐 공유 중</span>`:''}`,
-        btns:`<button class="btn btn-sm" data-cshare="${i}">공유</button><button class="btn btn-sm btn-ico" data-cset="${i}" title="이름 수정 · 삭제">⚙</button>`})}));
+        btns:`<button class="btn btn-sm" data-cshare="${i}">공유</button><button class="btn btn-sm btn-ico" data-cset="${i}" title="이름 수정 · 삭제">⚙</button>`})});});
       b.innerHTML=sectionsHTML(cards);
       bindCmpBtns(b,cmps,renderMine);
       b.querySelectorAll('[data-cset]').forEach(x=>x.addEventListener('click',()=>{const r=cmps[+x.dataset.cset];openRen({title:r.title,h:'비교 보고서 설정',onSave:async t=>{const{error}=await sb.from('review_comparisons').update({title:t}).eq('id',r.id);if(error)throw error;},
@@ -612,16 +645,20 @@
     onSave:async(t,p)=>{const sm=Object.assign({},r.summary||{});if('product_name' in sm)sm.product_name=p;const{error}=await sb.from('review_analyses').update({title:t,product_name:p,summary:sm}).eq('id',r.id);if(error)throw error;try{await sb.from('shared_review_analyses').update({title:t,product_name:p}).eq('source_id',r.id).eq('shared_by',me.id);}catch(_){}},
     onDel:async()=>{if(!confirm('이 보고서를 삭제할까요? 다른 사람에게 공유한 사본도 함께 삭제돼요.'))return false;try{await sb.from('shared_review_analyses').delete().eq('source_id',r.id).eq('shared_by',me.id);}catch(_){}const{error}=await sb.from('review_analyses').delete().eq('id',r.id);if(error)throw error;return true;},done:renderMine});}
   $('ren-close').addEventListener('click',()=>$('ren-bg').classList.remove('show'));$('ren-bg').addEventListener('click',e=>{if(e.target.id==='ren-bg')$('ren-bg').classList.remove('show');});
+  // 예전(5점 기준 변환 전)에 저장된 카카오 별점 평균 고치기: 화면엔 바로 반영, 내가 만든 것은 저장도 고쳐 둠
+  function fixAll(rows,tbl){(rows||[]).forEach(r=>{const ns=kakaoFix(r.summary,r.created_at||r.shared_at);if(!ns)return;r.summary=ns;
+    const mine=tbl==='review_analyses'?r.user_id===me.id:r.shared_by===me.id;if(!mine)return;
+    sb.from(tbl).update({summary:ns}).eq('id',r.id).then(()=>{},()=>{});});}
   async function renderShared(){const b=$('list');b.innerHTML='<div class="sc-empty">불러오는 중...</div>';try{await loadShareCands();}catch(e){}let{data,error}=await sb.from('shared_review_analyses').select('*').order('shared_at',{ascending:false});if(error){b.innerHTML='<div class="sc-empty">실패</div>';return;}let cs=[];try{const{data:cd}=await sb.from('review_comparisons').select('*').eq('is_shared',true).order('updated_at',{ascending:false});cs=cd||[];}catch(_){}
-    data=data||[];
+    data=data||[];await loadGX();fixAll(data,'shared_review_analyses');
     const draw=()=>{TIP={};
       const who=(mine,tgt,name)=>mine?`<span class="mb blue"${tip('공유 대상: '+esc(tgt))}>📤 내가 공유</span>`:`<span class="mb gray">👤 ${esc(name||'')}</span>`;
-      const cards=cs.map((r,i)=>({t:r.updated_at,grp:'비교 보고서',q:r.title+' '+(r.owner_name||''),h:cardHTML({title:r.title,open:`data-copen="${i}"`,
+      const cards=cs.map((r,i)=>{const pl=placeCmp(r);return {t:r.updated_at,pl,q:r.title+' '+(r.owner_name||'')+' '+pl.G.name,h:cardHTML({title:r.title,open:`data-copen="${i}"`,
         tip:tipRow('비교한 품목',(r.refs||[]).length+'개')+tipRow('공유한 사람',esc(r.user_id===me.id?'나':r.owner_name||''))+tipRow('업데이트',esc(when(r.updated_at))),
         badges:`<span class="mb gray">품목 ${(r.refs||[]).length}개</span>`+who(r.user_id===me.id,shareTargetText(r.shared_with==null?null:r.shared_with),r.owner_name),
-        btns:r.user_id===me.id?`<button class="btn btn-sm" data-cunshare="${i}">공유 취소</button>`:''})}));
+        btns:r.user_id===me.id?`<button class="btn btn-sm" data-cunshare="${i}">공유 취소</button>`:''})};});
       data.forEach((r,i)=>{const canDel=canEdit||r.shared_by===me.id,t=cleanTitle(r.title,r),mine=r.shared_by===me.id;
-        cards.push({t:r.shared_at,grp:r.product_name||t||'품목 없음',q:[t,r.product_name,r.channel,r.shared_by_name].join(' '),h:cardHTML({title:t,open:`data-open="${i}"`,
+        const pl=placeReport(r);cards.push({t:r.shared_at,pl,q:[t,r.product_name,r.channel,r.shared_by_name,pl.G.name].join(' '),h:cardHTML({title:t,open:`data-open="${i}"`,
           tip:tipRow('품목',esc(r.product_name||'-'))+tipRow('채널',esc(r.channel||'-'))+tipRow('공유한 사람',esc(mine?'나':r.shared_by_name||''))+tipRow('공유',esc(when(r.shared_at))),
           badges:who(mine,shareTargetText(r.shared_with==null?null:r.shared_with),r.shared_by_name),
           btns:canDel?`<button class="btn btn-sm" data-del="${i}">${mine?'공유 취소':'공유본 삭제'}</button>`:'',body:statsOf(r)})});});
@@ -694,12 +731,12 @@
     let n=0;ns.forEach(k=>{const p=byNo[k];if(!p)return;if(rowText[k]&&norm(rowText[k])!==norm(p.text))return;const m=meta[k];if(!m.date&&p.date){m.date=p.date;n++;}if(!m.option&&p.option)m.option=p.option;if(m.rating==null&&p.rating!=null)m.rating=p.rating;if(!m.channel&&p.channel)m.channel=p.channel;});
     return n;
   }
-  async function openSaved(r){const s=r.summary||{};lastResult={analyzedN:s.analyzedN||r.review_count,agg:{pos:s.pos||[],neg:s.neg||[]},ev:{pos:{},neg:{}},items:[],set_name:s.set_name||'',product_id:r.product_id,product_name:r.product_name,channel:r.channel,review_count:r.review_count,chanStats:s.chanStats,optStats:s.optStats,ratingAvg:(s.ratingAvg!=null?s.ratingAvg:null),ratingN:s.ratingN,chanRating:s.chanRating,dateFrom:s.dateFrom,dateTo:s.dateTo,chanBreak:s.chanBreak,termsMap:s.termsMap||{},insights:s.insights||null,sentSplit:s.sentSplit||null,sentRows:null};lastResult._ownId=(me&&r.user_id===me.id)?r.id:null;lastResult._summary=s;lastResult._shared=!r.user_id;rowText={};const aid=r.user_id?r.id:r.source_id;if(aid){try{const{data}=await fetchItems(aid);const sP=new Set(),sN=new Set(),sZ=new Set();lastResult.rowMeta={};(data||[]).forEach(it=>{if(it.review_text)rowText[it.row_no]=it.review_text;lastResult.rowMeta[it.row_no]={channel:it.channel||'',date:it.review_date||'',option:it.purchase_option||'',rating:(it.rating!=null?it.rating:null)};if(it.polarity==='none'){sZ.add(it.row_no);return;}if(it.polarity!=='pos'&&it.polarity!=='neg')return;(it.polarity==='pos'?sP:sN).add(it.row_no);lastResult.ev[it.polarity]=lastResult.ev[it.polarity]||{};(lastResult.ev[it.polarity][it.keyword]=lastResult.ev[it.polarity][it.keyword]||[]).push({row_no:it.row_no,channel:it.channel||''});});lastResult.sentRows=buildSentRows(sP,sN,sZ);}catch(e){}}curRaw=(r.user_id===me.id)?(async()=>{try{const{data}=await sb.from('review_analyses').select('raw_text').eq('id',r.id).single();return data&&data.raw_text;}catch(e){return '';}}):null;renderReport(lastResult);$('result-card').style.display='block';$('result-card').scrollIntoView({behavior:'smooth'});
+  async function openSaved(r){const s=kakaoFix(r.summary,r.created_at||r.shared_at)||r.summary||{};lastResult={analyzedN:s.analyzedN||r.review_count,agg:{pos:s.pos||[],neg:s.neg||[]},ev:{pos:{},neg:{}},items:[],set_name:s.set_name||'',product_id:r.product_id,product_name:r.product_name,channel:r.channel,review_count:r.review_count,chanStats:s.chanStats,optStats:s.optStats,ratingAvg:(s.ratingAvg!=null?s.ratingAvg:null),ratingN:s.ratingN,chanRating:s.chanRating,dateFrom:s.dateFrom,dateTo:s.dateTo,chanBreak:s.chanBreak,termsMap:s.termsMap||{},insights:s.insights||null,sentSplit:s.sentSplit||null,sentRows:null};lastResult._ownId=(me&&r.user_id===me.id)?r.id:null;lastResult._summary=s;lastResult._shared=!r.user_id;rowText={};const aid=r.user_id?r.id:r.source_id;if(aid){try{const{data}=await fetchItems(aid);const sP=new Set(),sN=new Set(),sZ=new Set();lastResult.rowMeta={};(data||[]).forEach(it=>{if(it.review_text)rowText[it.row_no]=it.review_text;lastResult.rowMeta[it.row_no]={channel:it.channel||'',date:it.review_date||'',option:it.purchase_option||'',rating:(it.rating!=null?it.rating:null)};if(it.polarity==='none'){sZ.add(it.row_no);return;}if(it.polarity!=='pos'&&it.polarity!=='neg')return;(it.polarity==='pos'?sP:sN).add(it.row_no);lastResult.ev[it.polarity]=lastResult.ev[it.polarity]||{};(lastResult.ev[it.polarity][it.keyword]=lastResult.ev[it.polarity][it.keyword]||[]).push({row_no:it.row_no,channel:it.channel||''});});lastResult.sentRows=buildSentRows(sP,sN,sZ);}catch(e){}}curRaw=(r.user_id===me.id)?(async()=>{try{const{data}=await sb.from('review_analyses').select('raw_text').eq('id',r.id).single();return data&&data.raw_text;}catch(e){return '';}}):null;renderReport(lastResult);$('result-card').style.display='block';$('result-card').scrollIntoView({behavior:'smooth'});
     if(curRaw){const R0=lastResult;backfillMeta(R0,curRaw).then(n=>{if(n&&lastResult===R0){renderReport(R0);}});}}
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.45.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.45.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

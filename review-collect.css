@@ -156,3 +156,4 @@ details.mg .grp{background:#fff;margin:0;}
 .un-bar2{display:flex;justify-content:flex-end;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);}
 
 .kw-c.kw-ro{cursor:default;} .kw-c.kw-ro:hover{border-color:var(--line);background:#fff;}
+.lb-sub{display:flex;align-items:center;gap:6px;margin:12px 4px 8px;padding-top:10px;border-top:1px solid #e5e8eb;} details.mg>summary+.lb-sub{border-top:0;padding-top:0;margin-top:2px;} .lb-sn{font-size:13.5px;font-weight:700;color:var(--t-g800,#333d4b);}
