@@ -310,8 +310,8 @@
       `<div class="mc-stats"><span class="st"${tip(tipRow('분석한 리뷰',nf(m.review_count)+'건')+tipRow('별점 있는 리뷰',nf(s.ratingN||0)+'건')+Object.entries(s.chanRating||{}).sort((a,b)=>chRank(a[0])-chRank(b[0])).map(([c,v])=>tipRow(esc(c)+(isKakaoCh(c)?' *':''),'★ '+(+v).toFixed(2))).join('')+(g.list.some(x=>isKakaoCh(x.channel))?`<div class="tc-f">* ${KAKAO_TT}</div>`:''))}><b>★ ${s.ratingAvg!=null?(+s.ratingAvg).toFixed(2):'-'}</b></span>${sp?`<span class="st pos"${tip(tipRow('긍정만',nf(sp.pos)+'건')+tipRow('긍정+부정 함께',nf(sp.mix)+'건')+tipRow('분석한 리뷰',nf(tot)+'건')+'<div class="tc-f">긍정 언급 = 긍정 키워드가 하나라도 있는 리뷰</div>')}>긍정 <b>${pct(sp.pos+sp.mix,tot)}%</b></span><span class="st neg"${tip(tipRow('부정만',nf(sp.neg)+'건')+tipRow('긍정+부정 함께',nf(sp.mix)+'건')+tipRow('분석한 리뷰',nf(tot)+'건')+'<div class="tc-f">부정 언급 = 부정 키워드가 하나라도 있는 리뷰</div>')}>부정 <b>${pct(sp.neg+sp.mix,tot)}%</b></span>`:''}${t?`<span class="st${t.alert?' up':''}"${tip(tipRow('최근 30일 부정 언급',pctS(t.rr)+' ('+nf(t.R.neg)+'/'+nf(t.R.n)+'건)')+tipRow('이전 3개월',pctS(t.pr)+' ('+nf(t.P.neg)+'/'+nf(t.P.n)+'건)')+`<div class="tc-f">${esc((t.asOf||'').slice(5).replace('-','/'))} 기준 · 보고서를 열거나 업데이트하면 새로 계산해요</div>`)}>30일 부정 <b>${pctS(t.rr)}</b> ${t.rr>t.pr+0.005?'<i class="ar up">▲</i>':t.rr<t.pr-0.005?'<i class="ar dn">▼</i>':''}</span>`:''}</div>
       <div class="mc-kw"><span class="kl pos">긍정</span><div class="kws">${kwChips(g,'pos')}</div></div>
       <div class="mc-kw"><span class="kl neg">부정</span><div class="kws">${kwChips(g,'neg')}</div></div>`;
-    return `<div class="mc${t&&t.alert?' warn':''}" data-pid="${esc(g.pid)}" data-name="${esc(g.name.toLowerCase())}">
-      <div class="mc-head">${DND?`<span class="dh" draggable="true" data-dc="${esc(g.pid)}" title="끌어서 순서 바꾸기 · 다른 그룹으로 옮기기">⠿</span>`:''}<div class="mc-name"><span${nameTip}>${esc(g.name)}</span>${badges}</div>
+    return `<div class="mc${t&&t.alert?' warn':''}"${DND?' data-dnd="1"':''} data-pid="${esc(g.pid)}" data-name="${esc(g.name.toLowerCase())}">
+      <div class="mc-head">${DND?`<span class="dh" title="카드를 끌어서 순서 바꾸기 · 다른 그룹으로 옮기기">⠿</span>`:''}<div class="mc-name"><span${nameTip}>${esc(g.name)}</span>${badges}</div>
         <div class="mc-btns"><button class="btn btn-sm btn-primary" data-mupd="${gi}" ${g.list.length?'':'disabled data-off="1"'}${tip(nF?'판매페이지 '+nF+'곳에서 새 리뷰를 가져온 뒤,<br>보고서에 새 리뷰만 더해요':'보고서에 새 리뷰만 더해요')}>수집 + 업데이트</button>${m?`<a class="btn btn-sm" href="review-analyzer.html?monitor=${esc(g.pid)}">보고서 보기</a>`:''}<button class="btn btn-sm btn-ico" data-gset="${gi}" title="설정">⚙</button></div></div>
       <div class="mc-chs">${chs}<button class="ch-chip ch-add" data-chm="${gi}|"${tip('판매페이지 추가 · 관리')}>+</button></div>
       ${stats}</div>`;}
@@ -327,8 +327,7 @@
     DND=ORDER_OK&&!q&&!MF.only; // 검색 · 보기 필터 중에는 순서 바꾸기 끔
     return keys.map(k=>{const L=by.get(k),w=L.filter(isWarn).length,body=`<div class="mc-grid" data-gkey="${esc(k)}">${L.map(g=>monCardHTML(g,GROUPS.indexOf(g))).join('')}</div>`;
       if(!many)return body;
-      const ci=keys.filter(x=>x).indexOf(k),pal=k?GPAL[ci%GPAL.length]:['#8b95a1','#f4f5f7'];
-      return `<details class="mg" open data-gname="${esc(k)}" style="--gc:${pal[0]};--gbg:${pal[1]};"><summary>${DND&&k?`<span class="dh" draggable="true" data-dg="${esc(k)}" title="끌어서 그룹 순서 바꾸기">⠿</span>`:''}<span class="mg-n">${esc(k||'그룹 없음')}</span><span class="hint">${L.length}개</span>${w?`<span class="mb red">⚠ ${w}</span>`:''}</summary>${body}</details>`;}).join('');}
+      return `<details class="mg${k?'':' none'}" open data-gname="${esc(k)}"><summary${DND&&k?' data-dnd="1"':''}>${DND&&k?`<span class="dh" title="그룹 이름 줄을 끌어서 그룹 순서 바꾸기">⠿</span>`:''}<span class="mg-n">${esc(k||'그룹 없음')}</span><span class="hint">${L.length}개</span>${w?`<span class="mb red">⚠ ${w}</span>`:''}</summary>${body}</details>`;}).join('');}
   // 채널 칩을 누르면: 판매페이지 목록(새 리뷰 가져오기 · 설정 · 삭제) + 주소 추가 + 리뷰 보기
   function openChModal(g,ch){
     const gi=GROUPS.indexOf(g),list=ch?g.list.filter(s=>s.channel===ch):g.list;
@@ -358,29 +357,38 @@
     }catch(e){$('kw-modal-body').innerHTML='<div class="sc-empty">불러오기 실패: '+esc(e.message||e)+'</div>';}}
   async function delSrc(s,before){if(!confirm(`"${srcName(s)}" (${s.channel}) 판매페이지와 리뷰 ${s.review_count}건을 삭제할까요? 되돌릴 수 없어요. (구글 시트·보고서는 그대로)`))return;if(before)before();const{error}=await sb.from('review_sources').delete().eq('id',s.id);if(error){alert('삭제 실패: '+error.message);return;}selUn.delete(s.id);flash('삭제됨');loadAll();}
   // ── 드래그로 순서 바꾸기: 카드(⠿) — 같은 그룹 안 순서 · 다른 그룹으로 옮기기, 그룹(⠿) — 그룹 순서 ──
-  // 그룹 색 (빨강은 경고용이라 뺐어요): [진한 색, 옅은 바탕]
-  const GPAL=[['#3182f6','#eef5ff'],['#03a66d','#e9f8f1'],['#f08c00','#fff5e6'],['#7c5cf6','#f3effe'],['#0e9fa6','#e6f6f7'],['#5b6bd6','#eef0fc'],['#a0782c','#f7f1e6']];
-  let DND=false,DRAG=null;
-  function bindDnd(b){if(!DND)return;
+  let DND=false;
+  // 브라우저 기본 드래그(HTML5) 대신 마우스 움직임으로 직접 구현 — 🚫 표시 없이, 트랙패드에서도 똑같이
+  function bindDnd(b){if(!DND||b.dataset.dnd)return;b.dataset.dnd='1';
+    const INTER='button,a,input,select,textarea,label,.kw-c,.btn-ch,.ch-add';
     const clear=()=>b.querySelectorAll('.drop-b,.drop-a,.drop-in').forEach(x=>x.classList.remove('drop-b','drop-a','drop-in'));
-    b.querySelectorAll('[data-dc]').forEach(h=>h.addEventListener('dragstart',e=>{const c=h.closest('.mc');DRAG={t:'card',pid:h.dataset.dc};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',h.dataset.dc);e.dataTransfer.setDragImage(c,20,20);}catch(_){}setTimeout(()=>c.classList.add('dragging'),0);}));
-    b.querySelectorAll('[data-dg]').forEach(h=>h.addEventListener('dragstart',e=>{const d=h.closest('details.mg');DRAG={t:'group',name:h.dataset.dg};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',h.dataset.dg);e.dataTransfer.setDragImage(d.querySelector('summary'),10,10);}catch(_){}setTimeout(()=>d.classList.add('dragging'),0);}));
-    if(b.dataset.dnd)return;b.dataset.dnd='1'; // 목록 상자에 거는 이벤트는 한 번만
-    b.addEventListener('dragend',()=>{clear();b.querySelectorAll('.dragging').forEach(x=>x.classList.remove('dragging'));DRAG=null;});
-    // 카드 위치: 2열이면 좌/우 반, 1열이면 위/아래 반
-    const side=(el,e)=>{const r=el.getBoundingClientRect(),grid=el.parentElement,wide=r.width<grid.getBoundingClientRect().width*0.7;return wide?(e.clientX<r.left+r.width/2?'b':'a'):(e.clientY<r.top+r.height/2?'b':'a');};
-    b.addEventListener('dragover',e=>{if(!DRAG)return;
-      if(DRAG.t==='card'){const c=e.target.closest('.mc'),gr=e.target.closest('.mc-grid,details.mg');if(!c&&!gr)return;e.preventDefault();clear();
-        if(c&&c.dataset.pid!==DRAG.pid)c.classList.add(side(c,e)==='b'?'drop-b':'drop-a');else if(!c){const g2=gr.matches('details.mg')?gr:gr.closest('details.mg')||gr;g2.classList.add('drop-in');}}
-      else{const d=e.target.closest('details.mg');if(!d||!d.dataset.gname||d.dataset.gname===DRAG.name)return;e.preventDefault();clear();const r=d.getBoundingClientRect();d.classList.add(e.clientY<r.top+Math.min(r.height/2,40)?'drop-b':'drop-a');}});
-    b.addEventListener('drop',async e=>{if(!DRAG)return;e.preventDefault();const D=DRAG;DRAG=null;
-      if(D.t==='card'){const c=e.target.closest('.mc'),gr=(e.target.closest('details.mg')||{}).querySelector?e.target.closest('details.mg').querySelector('.mc-grid'):e.target.closest('.mc-grid');
-        const grid=c?c.parentElement:gr;if(!grid){clear();return;}const key=grid.dataset.gkey||'';
-        const ids=[...grid.querySelectorAll('.mc')].map(x=>x.dataset.pid).filter(x=>x!==D.pid);
-        let at=ids.length;if(c&&c.dataset.pid!==D.pid){at=ids.indexOf(c.dataset.pid)+(side(c,e)==='a'?1:0);}
-        ids.splice(at,0,D.pid);clear();await saveCardOrder(key,ids,D.pid);}
-      else{const d=e.target.closest('details.mg');const after=d&&e.clientY>=d.getBoundingClientRect().top+Math.min(d.getBoundingClientRect().height/2,40);clear();if(!d||!d.dataset.gname||d.dataset.gname===D.name)return;
-        const names=[...b.querySelectorAll('details.mg')].map(x=>x.dataset.gname).filter(x=>x&&x!==D.name);names.splice(names.indexOf(d.dataset.gname)+(after?1:0),0,D.name);await saveGroupOrder(names);}});}
+    const side=(el,x,y)=>{const r=el.getBoundingClientRect(),grid=el.parentElement,wide=r.width<grid.getBoundingClientRect().width*0.7;return wide?(x<r.left+r.width/2?'b':'a'):(y<r.top+r.height/2?'b':'a');};
+    let P=null; // {t,pid|name,el,x0,y0,on,ghost,dx,dy,tgt}
+    b.addEventListener('pointerdown',e=>{if(!DND||e.button!==0)return;
+      const sum=e.target.closest('details.mg>summary'),card=e.target.closest('.mc');
+      if(sum&&sum.parentElement.dataset.gname&&!e.target.closest('button,a')){P={t:'group',name:sum.parentElement.dataset.gname,el:sum.parentElement,x0:e.clientX,y0:e.clientY};return;}
+      if(card&&!e.target.closest(INTER)){P={t:'card',pid:card.dataset.pid,el:card,x0:e.clientX,y0:e.clientY};}});
+    const start=e=>{const r=(P.t==='card'?P.el:P.el.querySelector('summary')).getBoundingClientRect(),g=(P.t==='card'?P.el:P.el.querySelector('summary')).cloneNode(true);
+      g.classList.add('dnd-ghost');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);
+      P.ghost=g;P.dx=e.clientX-r.left;P.dy=e.clientY-r.top;P.on=true;P.el.classList.add('dragging');document.body.classList.add('dnd-on');try{window.getSelection().removeAllRanges();}catch(_){}};
+    let scrollV=0,scrollT=null;const autoScroll=()=>{if(!P||!P.on||!scrollV){scrollT=null;return;}window.scrollBy(0,scrollV);scrollT=requestAnimationFrame(autoScroll);};
+    const target=(x,y)=>{clear();const el=document.elementFromPoint(x,y);if(!el)return null;
+      if(P.t==='card'){const c=el.closest('#src-list .mc');if(c&&c!==P.el){const sd=side(c,x,y);c.classList.add(sd==='b'?'drop-b':'drop-a');return {grid:c.parentElement,card:c,sd};}
+        const d=el.closest('#src-list details.mg'),gr=el.closest('#src-list .mc-grid')||(d&&d.querySelector('.mc-grid'));if(gr&&!c){(d||gr).classList.add('drop-in');return {grid:gr};}return null;}
+      const d=el.closest('#src-list details.mg');if(!d||!d.dataset.gname||d===P.el)return null;const r=d.getBoundingClientRect(),after=y>=r.top+Math.min(r.height/2,40);d.classList.add(after?'drop-a':'drop-b');return {d,after};};
+    window.addEventListener('pointermove',e=>{if(!P)return;
+      if(!P.on){if(Math.abs(e.clientX-P.x0)+Math.abs(e.clientY-P.y0)<7)return;start(e);}
+      e.preventDefault();P.ghost.style.left=(e.clientX-P.dx)+'px';P.ghost.style.top=(e.clientY-P.dy)+'px';P.tgt=target(e.clientX,e.clientY);
+      const edge=70;scrollV=e.clientY<edge?-Math.ceil((edge-e.clientY)/4):e.clientY>innerHeight-edge?Math.ceil((e.clientY-innerHeight+edge)/4):0;if(scrollV&&!scrollT)scrollT=requestAnimationFrame(autoScroll);},{passive:false});
+    const end=async(cancel)=>{const D=P;P=null;scrollV=0;if(!D||!D.on)return;D.ghost.remove();D.el.classList.remove('dragging');document.body.classList.remove('dnd-on');clear();
+      // 끌고 난 뒤 따라오는 클릭(카드 버튼·이름)은 무시
+      const stop=ev=>{ev.stopPropagation();ev.preventDefault();};window.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',stop,{capture:true}),50);
+      if(cancel||!D.tgt)return;const T=D.tgt;
+      if(D.t==='card'){const key=T.grid.dataset.gkey||'',ids=[...T.grid.querySelectorAll('.mc')].map(x=>x.dataset.pid).filter(x=>x!==D.pid);
+        let at=ids.length;if(T.card)at=ids.indexOf(T.card.dataset.pid)+(T.sd==='a'?1:0);ids.splice(at,0,D.pid);await saveCardOrder(key,ids,D.pid);}
+      else{const names=[...b.querySelectorAll('details.mg')].map(x=>x.dataset.gname).filter(x=>x&&x!==D.name);names.splice(names.indexOf(T.d.dataset.gname)+(T.after?1:0),0,D.name);await saveGroupOrder(names);}};
+    window.addEventListener('pointerup',()=>end(false));window.addEventListener('pointercancel',()=>end(true));
+    window.addEventListener('keydown',e=>{if(e.key==='Escape'&&P&&P.on)end(true);});}
   async function saveCardOrder(key,ids,moved){const grp=key||null,mp=prodOf(moved),ch=[];
     ids.forEach((pid,i)=>{const p=prodOf(pid);if(!p)return;const row={};if(p.mon_sort!==i){row.mon_sort=i;}if(pid===moved&&(p.mon_group||null)!==grp)row.mon_group=grp;if(Object.keys(row).length){Object.assign(p,row);ch.push([pid,row]);}});
     if(!ch.length)return;GROUPS=groupsOf();renderMon();

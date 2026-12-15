@@ -77,10 +77,10 @@ body[data-page=monitor] .wrap{max-width:1320px;}
 .mf-bar input{font-family:inherit;font-size:13px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;min-width:220px;background:#fff;} .mf-bar input:focus{outline:none;border-color:var(--accent);}
 .mf-bar .ch-filter{margin:0;} .ch-f.hot{color:#e42939;}
 .mf-foot{margin-top:22px;padding-top:12px;border-top:1px solid var(--line);}
-details.mg{margin-top:16px;background:var(--gbg,#f4f5f7);border:1px solid color-mix(in srgb,var(--gc,#8b95a1) 22%,transparent);border-radius:18px;padding:0 12px 12px;} details.mg:not([open]){padding-bottom:0;}
+details.mg{margin-top:16px;background:#f4f6f9;border:1px solid #e5e8eb;border-radius:18px;padding:0 12px 12px;} details.mg.none{background:#fafbfc;border-style:dashed;} details.mg:not([open]){padding-bottom:0;}
 details.mg>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px 4px 10px;list-style:none;} details.mg>summary::-webkit-details-marker{display:none;}
 details.mg>summary::after{content:'접기 ▴';margin-left:auto;color:var(--t-g500,#8b95a1);font-size:12px;font-weight:600;} details.mg:not([open])>summary::after{content:'펼치기 ▾';}
-.mg-n{font-size:15px;font-weight:800;color:var(--gc,#191f28);display:inline-flex;align-items:center;gap:8px;} .mg-n::before{content:'';width:5px;height:17px;border-radius:3px;background:var(--gc,#8b95a1);}
+.mg-n{font-size:15px;font-weight:800;color:var(--t-g900,#191f28);display:inline-flex;align-items:center;gap:8px;} .mg-n::before{content:'';width:4px;height:16px;border-radius:2px;background:#3182f6;} details.mg.none .mg-n{color:var(--t-g600,#6b7684);} details.mg.none .mg-n::before{background:#b0b8c1;}
 .mc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px;} @media(max-width:900px){.mc-grid{grid-template-columns:1fr;}}
 details.mg .mc-grid{margin-top:0;}
 .mc{border:1px solid var(--line);border-radius:14px;padding:13px 14px 12px;background:#fff;display:flex;flex-direction:column;gap:8px;min-width:0;}
@@ -127,3 +127,12 @@ details.mg .mc-grid{margin-top:0;}
 .mc-grid>.mc.drop-b:only-child,.mc.drop-b{border-color:#90c2ff;} .mc.drop-a{border-color:#90c2ff;}
 details.mg.drop-in>summary,.mc-grid.drop-in{background:#e8f3ff;border-radius:10px;}
 details.mg.drop-b{box-shadow:0 -3px 0 0 #3182f6;} details.mg.drop-a{box-shadow:0 3px 0 0 #3182f6;}
+
+.mc[data-dnd]{cursor:grab;} details.mg>summary[data-dnd]{cursor:grab;}
+.mc[data-dnd] button,.mc[data-dnd] a,.mc[data-dnd] .kw-c,.mc[data-dnd] .btn-ch,.mc[data-dnd] .ch-add{cursor:pointer;}
+body.dnd-on,body.dnd-on *{cursor:grabbing !important;user-select:none !important;}
+.dnd-ghost{position:fixed;z-index:9998;pointer-events:none;opacity:.92;transform:rotate(1.2deg);box-shadow:0 14px 36px rgba(0,27,55,.22);background:#fff;border-radius:14px;margin:0;}
+summary.dnd-ghost{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 16px;border:1px solid #e5e8eb;}
+.dh{cursor:inherit;}
+
+.mc[data-dnd],details.mg>summary[data-dnd]{user-select:none;} body.dnd-on .tipcard{display:none;}
