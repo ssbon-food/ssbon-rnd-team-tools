@@ -635,7 +635,7 @@
   function openExtHelp(upd){$('ext-title').textContent=upd?'리뷰 수집기 업데이트하기':'리뷰 수집기 설치하기';$('ext-why').style.display=upd?'none':'';$('ext-bg').classList.add('show');}
   closer('ext-bg','ext-close');
   fetch('extension/manifest.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{EXT_LATEST=m.version||'';renderExt();}).catch(()=>{});
-  function jobShow(title,text,pct,cls){const j=$('job');j.className='job show'+(cls?' '+cls:'');if(title!=null)$('job-title').textContent=title;$('job-text').textContent=text||'';if(pct!=null)$('job-bar').style.width=Math.max(3,Math.min(100,pct))+'%';$('job-x').textContent=cls?'닫기':'취소';}
+  function jobShow(title,text,pct,cls){const j=$('job'),ind=j.classList.contains('indet')&&pct===undefined&&!cls;j.className='job show'+(cls?' '+cls:'')+(ind?' indet':'');if(title!=null)$('job-title').textContent=title;$('job-text').textContent=text||'';if(pct===-1){j.classList.add('indet');}else if(pct!=null){j.classList.remove('indet');$('job-bar').style.width=Math.max(3,Math.min(100,pct))+'%';}$('job-x').textContent=cls?'닫기':'취소';}
   function busy(on){if($('u-go'))$('u-go').disabled=on;document.querySelectorAll('[data-fetch],[data-gfetch],[data-mupd],[data-mcol],[data-addurl],#chm-add,#mf-all,#mf-upd').forEach(b=>b.disabled=on||b.dataset.off==='1');}
   // 여러 판매페이지를 차례로 가져와요. after(결과목록)는 모두 끝난 뒤 한 번 불려요
   function startJobs(specs,after){

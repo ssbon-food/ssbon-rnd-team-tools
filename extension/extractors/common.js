@@ -27,6 +27,6 @@
       return true;
     });
   };
-  U.pct = (n, target, page, maxPage) =>
-    target > 0 ? Math.min(100, Math.round((n / target) * 100)) : Math.min(95, Math.round((page / Math.max(1, maxPage)) * 100));
+  // 진행률: 목표(개수 제한 또는 전체 리뷰 수)를 알면 실제 비율, 모르면 -1(움직이는 막대) — 페이지 수로 짐작하지 않아요
+  U.pct = (n, target) => (target > 0 ? Math.min(99, Math.round((n / target) * 100)) : -1);
 })();
