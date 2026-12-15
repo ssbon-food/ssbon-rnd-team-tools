@@ -2,7 +2,7 @@
 <!--
   =====================================================================
   연구개발팀 업무도구 · 리뷰 키워드 분석기 (v3)
-  ① 키워드 자동 도출 → 사용자 확정 → ② 정량 분류 → ③ 보고서 → ④ 제품 비교
+  화면: ① 리뷰 입력 → ② 키워드 → ③ 분석 → ④ 보고서 → ⑤ 리뷰 비교 (모니터링 화면은 보고서 → 키워드 사전 순, 번호 없음)
   - 키워드 사전: 품목과 독립된 '이름 붙인 공유 사전'(저장자·일시) — review_keyword_sets
   - 품목: 가격정책과 분리된 review_products (+ 신규 추가)
   - 기존 로그인/승인(users)·Supabase 재사용. Claude(Sonnet) 100% LLM 분류, 근거·오분류 방지
@@ -110,7 +110,9 @@
     mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px;}
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   
-body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{display:none;}
+body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, body.mon-mode #btn-share, body.mon-mode #btn-close-report{display:none;}
+  body.mon-mode #card-kw.folded>*:not(.card-title){display:none !important;} body.mon-mode #card-kw.folded .card-title>span:last-child>*:not(#kw-fold){display:none !important;}
+  #kw-fold{display:none;} body.mon-mode #kw-fold{display:inline-flex;} body.mon-mode #card-kw.folded{padding-bottom:18px;}
 #mon-card .mon-stat{display:flex;gap:6px;flex-wrap:wrap;align-items:center;} #mon-card .ch-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--t-g700);} #mon-card .ch-chip b{color:var(--t-g900);}
 #mon-card .mon-warn{margin-top:10px;font-size:12.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:9px 12px;line-height:1.6;}
 #mon-card .mon-chain{margin-bottom:10px;font-size:13px;font-weight:600;color:#1b64da;background:#e8f3ff;border-radius:10px;padding:10px 12px;} #mon-card .mon-q{margin-top:12px;font-size:13px;color:var(--t-g800);} #mon-card .mon-info{margin-top:10px;font-size:13px;color:var(--t-g700);}
@@ -1103,6 +1105,13 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   async function monLoadItems(){MON.items=MON.report?await monFetchAll(()=>sb.from('review_analysis_items').select('row_no,polarity,keyword').eq('analysis_id',MON.report.id).order('id')):[];MON.analyzed=new Set(MON.items.map(i=>i.row_no));}
   async function monitorInit(){
     document.body.classList.add('mon-mode');$('mon-card').style.display='block';
+    // 모니터링 화면: 보고서 정보 → 보고서 → 키워드 사전(접어 둠). 단계 번호(②④)는 직접 붙여넣기 분석용이라 뺌
+    {const rc=$('result-card'),kc=$('card-kw');$('mon-card').after(rc);rc.after(kc);
+      rc.querySelector('.card-title>span').textContent='보고서';
+      const t=kc.querySelector('.card-title>span');if(t&&t.firstChild&&t.firstChild.nodeType===3)t.firstChild.textContent='키워드 사전 ';
+      const right=kc.querySelector('.card-title>span:last-child');if(right&&!$('kw-fold')){right.insertAdjacentHTML('beforeend',' <button class="btn btn-sm" id="kw-fold" title="분석에 쓰는 긍정 · 부정 키워드 목록">펼치기 ▾</button>');}
+      kc.classList.add('folded');
+      $('kw-fold').onclick=()=>{const f=kc.classList.toggle('folded');$('kw-fold').textContent=f?'펼치기 ▾':'접기 ▴';};}
     $('mon-body').innerHTML='<div class="sc-empty">불러오는 중...</div>';
     try{
       const pid=MON_PID;$('sel-product').value=pid;
@@ -1162,10 +1171,12 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   }
   function monRender(){
     if(!MON||!$('mon-body'))return;const b=$('mon-body'),R=MON.report,kwOk=posKw.length+negKw.length>0,all=MON.all;
+    // 보고서가 아직 없거나 사전이 비어 있으면 키워드 사전을 펼쳐 둬요(확인이 필요할 때)
+    {const kc=$('card-kw');if(kc&&(!R||!kwOk)&&kc.classList.contains('folded')){kc.classList.remove('folded');if($('kw-fold'))$('kw-fold').textContent='접기 ▴';}}
     if(!MON.sources.length){b.innerHTML='<div class="sc-empty">이 품목에 연결된 판매페이지가 없어요. 리뷰 수집함에서 판매페이지를 이 품목으로 묶어 주세요.</div>';return;}
     const chCount={};all.forEach(r=>{chCount[r.channel]=(chCount[r.channel]||0)+1;});
     const head=`<div class="mon-stat">${Object.entries(chCount).map(([c,n])=>`<span class="ch-chip">${esc(c)} <b>${monNf(n)}</b></span>`).join('')}<span class="hint">수집된 리뷰 ${monNf(all.length)}건 · ${currentSet.id?'사전 <b>'+esc(currentSet.name)+'</b>':(kwOk?'사전 미저장':'사전 없음')}</span></div>`;
-    const kwMsg=kwOk?'':`<div class="mon-warn">키워드 사전이 필요해요. 아래 <b>② 키워드</b>에서 <b>📚 사전</b>으로 고르거나, <b>✨ AI 도출</b> 후 <b>💾 저장</b>하세요. 고르거나 저장한 사전은 이 품목에 연결돼요.</div>`;
+    const kwMsg=kwOk?'':`<div class="mon-warn">키워드 사전이 필요해요. 아래 <b>키워드 사전</b>에서 <b>📚 사전</b>으로 고르거나, <b>✨ AI 도출</b> 후 <b>💾 저장</b>하세요. 고르거나 저장한 사전은 이 품목에 연결돼요.</div>`;
     if(!R||!MON.items.length){
       b.innerHTML=head+kwMsg+`<div class="mon-q">처음 보고서에 넣을 리뷰 범위를 고르세요. 그 뒤로는 <b>새 리뷰만</b> 더해요.</div>`+monPickerHTML(monScopeFrom('1y'))+
         `<div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk?'':'disabled'}>보고서 만들기</button></div>`;
@@ -1300,7 +1311,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.44.3';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.44.4';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
