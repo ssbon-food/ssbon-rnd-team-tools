@@ -87,6 +87,12 @@ window.__ssbonExtract = async (opts) => {
     await U.sleep(wait + Math.random() * 200);
   }
   if (!ended && !warning && !(target > 0)) warning = '최대 페이지 수에 닿아 멈췄어요. ';
+  // 쿠팡은 최신순으로 50페이지(1,500개)까지만 줘요 — 그 기간의 리뷰는 빠짐없이 모인 것이라 통계에는 문제없어요
+  let note = '';
+  if (!warning && !(target > 0) && !since && total > all.length && all.length >= 1400) {
+    const oldest = all.reduce((m, r) => (r.date && (!m || r.date < m) ? r.date : m), '');
+    note = '쿠팡은 최근 1,500개까지만 보여줘서 ' + (oldest ? oldest.replace(/-/g, '.') + ' 이후 ' : '') + '리뷰 ' + all.length.toLocaleString('ko-KR') + '건을 모았어요 (쿠팡 표시 ' + total.toLocaleString('ko-KR') + '건). 이 기간 리뷰는 빠짐없이 모았고, 앞으로 새 리뷰는 계속 쌓여요.';
+  }
   if (warning) warning += (total ? '전체 ' + total.toLocaleString('ko-KR') + '건 중 ' : '') + all.length.toLocaleString('ko-KR') + '건까지 가져왔어요. 잠시 뒤 판매페이지 설정의 [처음부터 다시 가져오기]를 누르면 빠진 리뷰만 더해요.';
-  return { productName, rows: all, warning };
+  return { productName, rows: all, warning: warning || note };
 };
