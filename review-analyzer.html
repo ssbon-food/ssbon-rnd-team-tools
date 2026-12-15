@@ -133,7 +133,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
     <div class="ssbon-nav-links">
       <div class="ssbon-navg">
         <button type="button" class="ssbon-navg-btn" data-grp="review">리뷰분석<span class="ssbon-caret">▾</span></button>
-        <div class="ssbon-navg-menu"><a href="review-monitor.html" data-nav="review-monitor.html">제품 모니터링</a><a href="review-sources.html" data-nav="review-sources.html">리뷰 수집함</a><a href="review-library.html" data-nav="review-library.html">보고서 보관함</a><div style="font-size:11px;font-weight:700;color:#8b95a1;padding:8px 10px 3px;margin-top:4px;border-top:1px solid #e5e8eb;">도구</div><a href="review-analyzer.html" data-nav="review-analyzer.html">리뷰 분석기</a><a href="review-analyzer.html?sets=1" data-nav="review-analyzer.html?sets=1">키워드 사전</a></div>
+        <div class="ssbon-navg-menu"><a href="review-monitor.html" data-nav="review-monitor.html">품목 모니터링</a><a href="review-sources.html" data-nav="review-sources.html">리뷰 수집함</a><a href="review-library.html" data-nav="review-library.html">보고서 보관함</a><div style="font-size:11px;font-weight:700;color:#8b95a1;padding:8px 10px 3px;margin-top:4px;border-top:1px solid #e5e8eb;">도구</div><a href="review-analyzer.html" data-nav="review-analyzer.html">리뷰 분석기</a><a href="review-analyzer.html?sets=1" data-nav="review-analyzer.html?sets=1">키워드 사전</a></div>
       </div>
       <div class="ssbon-navg">
         <button type="button" class="ssbon-navg-btn" data-grp="price">가격정책 <span class="ssbon-beta">Beta</span><span class="ssbon-caret">▾</span></button>
@@ -175,7 +175,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   <div class="wrap">
 
     <div class="card" id="mon-card" style="display:none;">
-      <div class="card-title"><span id="mon-title">모니터링 보고서</span></div>
+      <div class="card-title" style="display:flex;align-items:center;gap:8px;"><span id="mon-title" style="flex:1;">모니터링 보고서</span><a class="btn btn-sm" id="mon-back" href="review-monitor.html" style="text-decoration:none;flex-shrink:0;">← 돌아가기</a></div>
       <div id="mon-chain" class="mon-chain" style="display:none;"></div>
       <div id="mon-body"></div>
       <div id="mon-pw" style="display:none;margin-top:10px;"><div class="progress" id="mon-prog" style="display:block;"></div><div class="pbar"><span id="mon-bar"></span></div></div>
@@ -1111,7 +1111,8 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       const{data:reps,error:e2}=await sb.from('review_analyses').select('*').eq('kind','monitor').eq('product_id',pid).limit(1);if(e2)throw e2;
       MON={pid,name:prod?prod.name:'(품목)',sources:srcs||[],report:(reps||[])[0]||null,analyzed:new Set(),items:[],all:[]};
       try{const{data:po}=await sb.from('review_products').select('is_own').eq('id',pid).maybeSingle();MON.own=!!(po&&po.is_own);}catch(_){}
-      $('mon-title').textContent='모니터링 보고서 · '+MON.name;document.title=MON.name+' · 모니터링 보고서';
+      $('mon-title').textContent='모니터링 보고서 · '+MON.name;
+      if(!MON.own&&$('mon-back')){$('mon-back').href='review-sources.html';$('mon-back').title='리뷰 수집함으로 돌아가기';}else if($('mon-back'))$('mon-back').title='품목 모니터링으로 돌아가기';document.title=MON.name+' · 모니터링 보고서';
       $('in-channel').value=[...new Set(MON.sources.map(s=>s.channel))].join(', ');
       const setId=(MON.sources.find(s=>s.keyword_set_id)||{}).keyword_set_id;
       if(setId){const{data:r}=await sb.from('review_keyword_sets').select('*').eq('id',setId).maybeSingle();if(r){posKw=(r.pos||[]).map(k=>({keyword:k.keyword,terms:k.terms||[]}));negKw=(r.neg||[]).map(k=>({keyword:k.keyword,terms:k.terms||[]}));currentSet={id:r.id,name:r.name,by:r.created_by_name||'',at:r.updated_at};}}
@@ -1123,13 +1124,13 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       await monLoadItems();
       monRender();
       if(MON.report&&MON.items.length){const Rr=monShowReport(false);
-        // 열 때마다 추이(최근 30일 vs 이전 90일)와 별점(카카오는 5점 기준)을 오늘 기준으로 새로 저장 → 제품 모니터링의 변화 알림에 반영
+        // 열 때마다 추이(최근 30일 vs 이전 90일)와 별점(카카오는 5점 기준)을 오늘 기준으로 새로 저장 → 품목 모니터링의 변화 알림에 반영
         try{const sm=Object.assign({},MON.report.summary||{},{trend:Rr.trend,ratingAvg:Rr.ratingAvg,ratingN:Rr.ratingN,chanRating:Rr.chanRating});sb.from('review_analyses').update({summary:sm}).eq('id',MON.report.id).then(r=>{if(!r.error)MON.report.summary=sm;});}catch(_){}}
-      // 제품 모니터링의 [수집 + 업데이트]에서 넘어오면(run=1) 새 리뷰를 바로 분석
+      // 품목 모니터링의 [수집 + 업데이트]에서 넘어오면(run=1) 새 리뷰를 바로 분석
       // 조사의 [비교 보고서 만들기]에서 넘어오면 scope(새 보고서 기간)·queue(다음 품목)·done(끝나면 갈 곳)이 함께 와요
       const qs=new URLSearchParams(location.search);if(qs.get('run')==='1'){const scope=qs.get('scope')||'',queue=(qs.get('queue')||'').split(',').filter(Boolean),done=qs.get('done')||'';
         qs.delete('run');history.replaceState(null,'',location.pathname+'?'+qs.toString());
-        const chain=queue.length||done;if(chain){const c=$('mon-chain');c.style.display='block';c.textContent=(/^review-monitor/.test(done)?'보고서 업데이트 중 — ':'조사 비교 보고서 준비 중 — ')+(queue.length?'이 품목 다음에 '+queue.length+'개 품목을 더 분석한 뒤 ':'')+(/^review-monitor/.test(done)?'제품 모니터링으로 돌아가요':'비교 화면으로 넘어가요')+'. 창을 닫지 마세요.';}
+        const chain=queue.length||done;if(chain){const c=$('mon-chain');c.style.display='block';c.textContent=(/^review-monitor/.test(done)?'분석 중 — ':'조사 비교 보고서 준비 중 — ')+(queue.length?'이 품목 다음에 '+queue.length+'개 품목을 더 분석한 뒤 ':'')+(/^review-monitor/.test(done)?'품목 모니터링으로 돌아가요':'비교 화면으로 넘어가요')+'. 창을 닫지 마세요.';}
         const next=()=>{if(queue.length){const q=new URLSearchParams({monitor:queue[0],run:'1'});if(scope)q.set('scope',scope);if(queue.length>1)q.set('queue',queue.slice(1).join(','));if(done)q.set('done',done);location.href='review-analyzer.html?'+q.toString();}else if(done&&/^review-(?:compare\.html\?|monitor\.html)/.test(done))location.href=done;};
         const stopMsg=m=>{flash(m);if(chain)showErr('비교 보고서 만들기를 멈췄어요 — '+MON.name+': '+m+(queue.length?'\n남은 품목은 리뷰 수집함에서 다시 비교 보고서 만들기를 눌러 주세요.':''));};
         if(!(posKw.length+negKw.length))stopMsg('키워드 사전을 먼저 연결해 주세요');
@@ -1137,7 +1138,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
           if(!scope)flash('처음 보고서예요 — 넣을 기간을 고르고 보고서 만들기를 눌러 주세요');
           else{const from=monScopeFrom(scope);if(!MON.all.some(r=>monInScope(r,from,'')))stopMsg('이 기간에 분석할 리뷰가 없어요');else if(await monRun({from,to:'',full:true}))next();}}
         else{const R0=MON.report,fr=MON.all.filter(r=>monInScope(r,R0.scope_from||'',R0.scope_to||'')&&!MON.analyzed.has(r.row_no));
-          if(fr.length){if(await monRun({from:R0.scope_from||'',to:R0.scope_to||'',full:false}))next();}else{flash('새 리뷰가 없어요 — 보고서가 최신이에요');if(chain)setTimeout(next,700);}}
+          if(fr.length){if(await monRun({from:R0.scope_from||'',to:R0.scope_to||'',full:false}))next();}else{flash('분석할 리뷰가 없어요 — 분석 완료');if(chain)setTimeout(next,700);}}
         }
     }catch(e){$('mon-body').innerHTML='<div class="sc-empty">불러오기 실패: '+esc(e.message||String(e))+(/kind|scope_from|column/i.test(e.message||'')?' (관리자: db/review_monitor.sql 실행 필요)':'')+'</div>';}
   }
@@ -1167,15 +1168,15 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
     const kwMsg=kwOk?'':`<div class="mon-warn">키워드 사전이 필요해요. 아래 <b>② 키워드</b>에서 <b>📚 사전</b>으로 고르거나, <b>✨ AI 도출</b> 후 <b>💾 저장</b>하세요. 고르거나 저장한 사전은 이 품목에 연결돼요.</div>`;
     if(!R||!MON.items.length){
       b.innerHTML=head+kwMsg+`<div class="mon-q">처음 보고서에 넣을 리뷰 범위를 고르세요. 그 뒤로는 <b>새 리뷰만</b> 더해요.</div>`+monPickerHTML(monScopeFrom('1y'))+
-        `<div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk?'':'disabled'}>보고서 만들기</button><a class="btn btn-sm" href="${MON.own?'review-monitor.html':'review-sources.html'}">${MON.own?'제품 모니터링':'리뷰 수집함'}</a></div>`;
+        `<div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk?'':'disabled'}>보고서 만들기</button></div>`;
       const getR=monBindPicker((from,to,list)=>{$('mon-go').disabled=!kwOk||!list.length;});
       $('mon-go').onclick=()=>{const g=getR();monRun({from:g.from,to:g.to,full:true});};
     }else{
       const from=R.scope_from||'',to=R.scope_to||'',scoped=all.filter(r=>monInScope(r,from,to)),fresh=scoped.filter(r=>!MON.analyzed.has(r.row_no));
       b.innerHTML=head+kwMsg+`<div class="mon-info">분석 범위 <b>${monRangeText(from,to)}</b> <button class="btn btn-sm" id="mon-scope-btn">범위 변경</button> · 분석된 리뷰 <b>${monNf(scoped.length-fresh.length)}건</b> · 마지막 업데이트 ${esc(when(R.updated_at||R.created_at))}</div>
         <div id="mon-scope-box" style="display:none;">${monPickerHTML(from,to)}<div class="mon-act"><button class="btn btn-sm btn-primary" id="mon-scope-ok">이 범위로 바꾸기</button><button class="btn btn-sm" id="mon-scope-x">취소</button></div><div class="hint">범위를 넓히면 새로 들어온 기간의 리뷰가 '새 리뷰'로 잡혀 업데이트 때 분석돼요. 좁히면 범위 밖 리뷰는 보고서에서 빠져요(분석 결과는 남아 있어서 다시 넓히면 비용 없이 돌아와요). 종료일을 비우면 오늘까지 계속 새 리뷰가 더해져요.</div></div>
-        <div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk&&fresh.length?'':'disabled'}>${fresh.length?'보고서 업데이트 · 새 리뷰 '+monNf(fresh.length)+'건'+(kwOk?' · 약 '+monCost(fresh)+'원':''):'새 리뷰 없음'}</button>
-        <button class="btn btn-sm" id="mon-save" title="지금 보고서를 그대로 한 부 보고서 보관함에 저장 — 분기 보고·회의용">보관함에 저장</button><button class="btn btn-sm" id="mon-full" ${kwOk?'':'disabled'} title="사전을 바꿨을 때 — 범위 안 리뷰를 지금 사전으로 처음부터 다시 분석">전체 다시 분석</button><a class="btn btn-sm" href="${MON.own?'review-monitor.html':'review-sources.html'}">${MON.own?'제품 모니터링':'리뷰 수집함'}</a></div>`;
+        <div class="mon-act"><button class="btn btn-primary" id="mon-go" ${kwOk&&fresh.length?'':'disabled'}>${fresh.length?'분석 · 미분석 '+monNf(fresh.length)+'건'+(kwOk?' · 약 '+monCost(fresh)+'원':''):'분석 완료'}</button>
+        <button class="btn btn-sm" id="mon-save" title="지금 보고서를 그대로 한 부 보고서 보관함에 저장 — 분기 보고·회의용">보관함에 저장</button><button class="btn btn-sm" id="mon-full" ${kwOk?'':'disabled'} title="사전을 바꿨을 때 — 범위 안 리뷰를 지금 사전으로 처음부터 다시 분석">전체 다시 분석</button></div>`;
       $('mon-go').onclick=()=>monRun({from,to,full:false});$('mon-save').onclick=monSaveCopy;
       $('mon-full').onclick=()=>{if(!confirm(`범위 안 리뷰 ${monNf(scoped.length)}건을 지금 사전으로 처음부터 다시 분석할까요?\n예상 비용 약 ${monCost(scoped)}원`))return;monRun({from,to,full:true});};
       $('mon-scope-btn').onclick=()=>{const box=$('mon-scope-box');box.style.display=box.style.display==='none'?'block':'none';if(box.style.display==='block'&&!box._b){box._b=1;const getR=monBindPicker();
@@ -1190,7 +1191,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
     if(!(await getApiKey())){flash(noKeyMsg());return false;}
     const scoped=MON.all.filter(r=>monInScope(r,o.from,o.to));
     const targets=o.full?scoped:scoped.filter(r=>!MON.analyzed.has(r.row_no));
-    if(!targets.length){flash('분석할 새 리뷰가 없어요');return false;}
+    if(!targets.length){flash('분석할 리뷰가 없어요');return false;}
     const prog=$('mon-prog'),bar=$('mon-bar');$('mon-pw').style.display='block';bar.style.width='0%';
     document.querySelectorAll('#mon-go,#mon-full').forEach(x=>{x.disabled=true;});
     usageStart('모니터링 분석',MON.name+' · 리뷰 '+targets.length+'건');
@@ -1217,12 +1218,12 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       const upd={summary:summaryObj(R),review_count:R.review_count,pos_count:posN,neg_count:negN,channel:chs,scope_from:o.from||null,scope_to:o.to||null,updated_at:new Date().toISOString(),model:API.model};
       const{error:e3}=await sb.from('review_analyses').update(upd).eq('id',rep.id);if(e3)throw e3;Object.assign(MON.report,upd);
       monRender();
-      flash('✓ '+(o.full?'보고서를 만들었어요':'새 리뷰 '+monNf(targets.length)+'건을 더했어요')+(failedRows.size?' · '+monNf(failedRows.size)+'건은 다음 업데이트 때 다시 분석':''));
-      if(errors.length)showErr('일부 리뷰를 분석하지 못했어요('+errors.length+'묶음). 다음 업데이트 때 다시 분석돼요.');
+      flash('✓ '+(o.full?'보고서를 만들었어요':'미분석 리뷰 '+monNf(targets.length)+'건을 분석해 더했어요')+(failedRows.size?' · '+monNf(failedRows.size)+'건은 다음 분석 때 다시 분석':''));
+      if(errors.length)showErr('일부 리뷰를 분석하지 못했어요('+errors.length+'묶음). 다음 분석 때 다시 분석돼요.');
       return true;
     }catch(e){alert('모니터링 분석 실패: '+(e.message||e));monRender();return false;}finally{$('mon-pw').style.display='none';usageEnd();}
   }
-  // 추이: 최근 30일 vs 그 전 90일의 부정 언급률·부정 키워드 (제품 모니터링 첫 화면의 '변화 알림'에 씀)
+  // 추이: 최근 30일 vs 그 전 90일의 부정 언급률·부정 키워드 (품목 모니터링 첫 화면의 '변화 알림'에 씀)
   function monTrend(list,its){const ymd=d=>d.toISOString().slice(0,10),now=new Date(),d0=ymd(new Date(now-30*864e5)),d1=ymd(new Date(now-120*864e5));
     const win=r=>!r.hasContent||!r.date?null:r.date>=d0?'recent':r.date>=d1?'prev':null;
     const W={recent:{n:0,neg:0,kw:{}},prev:{n:0,neg:0,kw:{}}},byRow={};list.forEach(r=>{const w=win(r);if(w){W[w].n++;byRow[r.row_no]=w;}});
@@ -1279,7 +1280,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
   function cntMap(arr){const m={};(arr||[]).forEach(x=>{m[x.keyword]=x.count;});return m;}
   let cmpItems=[],cmpProds=[];
   async function renderCompare(items){
-    cmpProds=items.map((a,i)=>({label:(a.product_name||'제품'+(i+1))+(a.channel?' · '+a.channel:''),color:PAL[i%PAL.length]}));
+    cmpProds=items.map((a,i)=>({label:(a.product_name||'품목'+(i+1))+(a.channel?' · '+a.channel:''),color:PAL[i%PAL.length]}));
     cmpItems=await Promise.all(items.map(async a=>{const ev={pos:{},neg:{}},rt={};if(a.user_id&&a.id){try{const{data}=await fetchItems(a.id);(data||[]).forEach(it=>{if(it.polarity!=='pos'&&it.polarity!=='neg')return;ev[it.polarity]=ev[it.polarity]||{};(ev[it.polarity][it.keyword]=ev[it.polarity][it.keyword]||[]).push({row_no:it.row_no,evidence:it.evidence});if(it.review_text)rt[it.row_no]=it.review_text;});}catch(e){}}return{ev,rowText:rt};}));
     const legend='<div class="mt8" style="display:flex;gap:14px;flex-wrap:wrap;">'+cmpProds.map(p=>`<span style="font-size:12px;font-weight:600;"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${p.color};margin-right:5px;vertical-align:-1px;"></span>${esc(p.label)}</span>`).join('')+'</div>';
     const section=(pol,title)=>{
@@ -1289,17 +1290,17 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save{disp
       if(!kws.size)return `<p class="hint mt12">${title}: 공통 키워드 없음</p>`;
       const arr=[...kws].sort((x,y)=>Math.max(...maps.map(m=>m[y]||0))-Math.max(...maps.map(m=>m[x]||0)));
       let h=`<h4 class="mt12" style="font-size:13px;font-weight:700;color:${pol==='pos'?'var(--good)':'var(--bad)'};">${title}</h4>`;
-      arr.forEach(k=>{h+=`<div style="margin:9px 0;"><div style="font-size:12.5px;font-weight:600;margin-bottom:3px;">${esc(k)}</div>`;items.forEach((a,i)=>{const v=maps[i][k]||0,cn=cmaps[i][k]||0;h+=`<div class="cmpbar" data-ci="${i}" data-pol="${pol}" data-kw="${esc(k)}" style="display:flex;align-items:center;gap:8px;margin:2px 0;cursor:pointer;" title="클릭 → 해당 제품 리뷰 보기"><div style="flex:1;max-width:440px;background:var(--line);border-radius:5px;overflow:hidden;height:14px;"><span style="display:block;height:100%;width:${v}%;background:${cmpProds[i].color};"></span></div><span style="font-size:11.5px;color:var(--muted);min-width:74px;">${v}% · ${cn}건</span></div>`;});h+='</div>';});
+      arr.forEach(k=>{h+=`<div style="margin:9px 0;"><div style="font-size:12.5px;font-weight:600;margin-bottom:3px;">${esc(k)}</div>`;items.forEach((a,i)=>{const v=maps[i][k]||0,cn=cmaps[i][k]||0;h+=`<div class="cmpbar" data-ci="${i}" data-pol="${pol}" data-kw="${esc(k)}" style="display:flex;align-items:center;gap:8px;margin:2px 0;cursor:pointer;" title="클릭 → 해당 품목 리뷰 보기"><div style="flex:1;max-width:440px;background:var(--line);border-radius:5px;overflow:hidden;height:14px;"><span style="display:block;height:100%;width:${v}%;background:${cmpProds[i].color};"></span></div><span style="font-size:11.5px;color:var(--muted);min-width:74px;">${v}% · ${cn}건</span></div>`;});h+='</div>';});
       return h;
     };
-    $('compare-body').innerHTML=legend+section('pos','긍정 키워드 비교')+section('neg','부정 키워드 비교')+'<p class="hint mt12">※ 비율 = 키워드 언급 리뷰 ÷ 분석대상. 막대를 클릭하면 해당 제품의 리뷰 전문을 볼 수 있습니다(본인 저장분).</p>';
+    $('compare-body').innerHTML=legend+section('pos','긍정 키워드 비교')+section('neg','부정 키워드 비교')+'<p class="hint mt12">※ 비율 = 키워드 언급 리뷰 ÷ 분석대상. 막대를 클릭하면 해당 품목의 리뷰 전문을 볼 수 있습니다(본인 저장분).</p>';
     document.querySelectorAll('#compare-body .cmpbar').forEach(el=>el.addEventListener('click',()=>openCmpReviews(+el.dataset.ci,el.dataset.pol,el.dataset.kw)));
     $('compare-card').style.display='block';$('compare-card').scrollIntoView({behavior:'smooth'});
   }
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.44.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.44.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
