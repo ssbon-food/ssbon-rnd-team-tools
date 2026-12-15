@@ -93,7 +93,7 @@
     mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px;}
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
-  <link rel="stylesheet" href="review-collect.css?v=1.46.1" />
+  <link rel="stylesheet" href="review-collect.css?v=1.47.0" />
 <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="rv" data-page="library">
@@ -140,8 +140,8 @@
 </div></div>
 <div id="app" style="display:none;"><div class="wrap">
     <div class="card">
-      <div class="page-head"><h2>보고서 보관함</h2><button class="btn btn-primary btn-sm" id="btn-cmp-new" title="저장한 보고서 2~4개를 골라 리뷰를 비교해요">리뷰 비교하기</button></div>
-      <div class="mf-bar"><input type="search" id="lb-q" placeholder="보고서 · 품목 검색"><div class="ch-filter" id="lb-tabs"><button class="ch-f on" data-tab="mine">내 보고서</button><button class="ch-f" data-tab="shared">공유된 보고서</button></div><button class="btn btn-sm" id="lg-new" style="margin-left:auto;">+ 새 그룹</button></div>
+      <div class="page-head"><h2>보고서 보관함</h2><div style="display:flex;gap:6px;"><button class="btn btn-sm" id="lg-new" title="품목을 묶을 보관함 그룹을 만들어요 (팀 공통)">+ 새 그룹</button><button class="btn btn-primary btn-sm" id="btn-cmp-new" title="저장한 보고서 2~4개를 골라 비교 보고서를 만들어요">비교 보고서 만들기</button></div></div>
+      <div class="mf-bar"><input type="search" id="lb-q" placeholder="보고서 · 품목 검색"><div class="ch-filter" id="lb-tabs"><button class="ch-f on" data-tab="mine">내 보고서</button><button class="ch-f" data-tab="shared">공유된 보고서</button></div></div>
       <div id="list"><div class="sc-empty">불러오는 중...</div></div>
     </div>
     <div class="card" id="result-card" style="display:none;"><div class="card-title"><span>보고서</span><button class="btn btn-sm" id="btn-close-report">✕ 닫기</button></div><div id="report"></div></div>
@@ -828,7 +828,7 @@
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.46.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.47.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

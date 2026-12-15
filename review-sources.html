@@ -94,7 +94,7 @@
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
   <link rel="stylesheet" href="theme.css" />
-<link rel="stylesheet" href="review-collect.css?v=1.46.1" />
+<link rel="stylesheet" href="review-collect.css?v=1.47.0" />
 </head>
 <body class="rv" data-page="sources">
 <nav class="ssbon-nav">
@@ -140,32 +140,32 @@
 </div></div>
 <div id="app" style="display:none;"><div class="wrap">
     <div class="card">
-      <div class="page-head"><h2>리뷰 수집함</h2><button class="btn btn-primary btn-sm" id="pj-open" title="경쟁 품목 · 출시 전 조사를 묶을 조사를 만들어요">+ 새 조사</button></div>
+      <div class="page-head"><h2>리뷰 수집함</h2><button class="btn btn-primary btn-sm" id="pj-open" title="경쟁 품목 · 출시 전 조사 등을 묶을 그룹을 만들어요">+ 새 그룹</button></div>
       <div class="url-box mt12">
-        <div class="url-row"><select id="u-proj" title="조사" style="max-width:200px;font-weight:600;"></select><select id="u-prod" data-none="품목 선택 안 함" title="품목"></select><input type="url" id="u-url" placeholder="판매페이지 주소를 붙여넣으세요 (컬리 · 쿠팡 · 네이버 · 카카오)" autocomplete="off">
+        <div class="url-row"><select id="u-proj" title="그룹" style="max-width:200px;font-weight:600;"></select><select id="u-prod" data-none="품목 선택 안 함" title="품목"></select><input type="url" id="u-url" placeholder="판매페이지 주소를 붙여넣으세요 (컬리 · 쿠팡 · 네이버 · 카카오)" autocomplete="off">
           <select id="u-sort" title="정렬"><option value="recent">최신순</option><option value="best">베스트순</option></select>
           <select id="u-limit" title="가져올 개수"><option value="0">전체</option><option value="1000">1,000개</option><option value="500">500개</option><option value="200">200개</option></select>
           <button class="btn btn-primary" id="u-go">리뷰 가져오기</button></div>
       </div>
-      <div class="mf-bar"><input type="search" id="mf-q" placeholder="조사 · 품목 검색"></div>
+      <div class="mf-bar"><input type="search" id="mf-q" placeholder="그룹 · 품목 검색"></div>
       <div id="src-list"><div class="sc-empty">불러오는 중...</div></div>
       <div class="mf-foot">
         <div class="url-ext" id="u-ext"></div>
         <details class="src-guide"><summary>사용 방법</summary>
           <ol>
             <li>경쟁 품목 · 출시 전 조사 · 1회성 추출을 모으는 곳이에요. 정기적으로 볼 자사 품목은 <b>품목 모니터링</b>에서 관리해요.</li>
-            <li><b>+ 새 조사</b>로 조사를 만들고, 비교할 <b>자사 품목</b>과 <b>키워드 사전</b>을 골라요. 조사의 <b>비교 보고서 만들기</b>를 누르면 품목마다 보고서를 만들어 자사 품목과 비교해요.</li>
-            <li>위 주소 입력칸에서 <b>조사</b>와 <b>품목</b>을 고르고 판매페이지 주소를 넣어 <b>리뷰 가져오기</b>를 누르면 그 품목에 저장돼요. 채널을 누르면 판매페이지 관리 · 리뷰 보기, <b>+</b>로 판매페이지 추가.</li>
-            <li>품목 <b>⚙</b>에서 일회성 분석, 조사 바꾸기, 자사 품목으로 옮기기, 삭제를 할 수 있어요. 끝난 조사는 조사 <b>⚙ → 조사 종료</b>로 맨 아래에 접어 둬요.</li>
+            <li><b>+ 새 그룹</b>로 그룹을 만들고, 비교할 <b>자사 품목</b>과 <b>키워드 사전</b>을 골라요. 그룹의 <b>비교 보고서 만들기</b>를 누르면 품목마다 보고서를 만들어 자사 품목과 비교해요.</li>
+            <li>위 주소 입력칸에서 <b>그룹</b>과 <b>품목</b>을 고르고 판매페이지 주소를 넣어 <b>리뷰 가져오기</b>를 누르면 그 품목에 저장돼요. 채널을 누르면 판매페이지 관리 · 리뷰 보기, <b>+</b>로 판매페이지 추가.</li>
+            <li>품목 <b>⚙</b>에서 일회성 분석, 그룹 바꾸기, 자사 품목으로 옮기기, 삭제를 할 수 있어요. 카드를 끌어서 순서를 바꾸거나 다른 그룹으로 옮길 수 있어요. 끝난 그룹은 그룹 <b>⚙ → 그룹 닫기</b>로 맨 아래에 접어 둬요.</li>
           </ol>
         </details>
       </div>
     </div>
 </div></div>
 <div id="flash"></div>
-<script src="review-collect.js?v=1.46.1"></script>
+<script src="review-collect.js?v=1.47.0"></script>
 <script>
-(function(){var BUILD='1.46.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.47.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

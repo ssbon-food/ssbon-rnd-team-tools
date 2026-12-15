@@ -13,7 +13,7 @@
   <div class="modal-body">
   <div class="fl"><label>품목 이름</label><input type="text" id="gs-name" maxlength="120"></div>
   <p class="hint" style="margin:-4px 0 8px;">리뷰 분석기의 품목과 같은 목록이에요. 이름을 바꾸면 분석기에서도 바뀌어요.</p>
-  <div class="fl mt12" id="gs-proj-row"><label>조사</label><select id="gs-proj"></select></div>
+  <div class="fl mt12" id="gs-proj-row"><label>그룹</label><select id="gs-proj"></select></div>
   <div class="fl mt12" id="gs-grp-row"><label>그룹 (품목 모니터링에서 묶어 보기 · 예: 죽, 찜·탕)</label><input type="text" id="gs-grp" maxlength="40" list="grp-dl" autocomplete="off"><datalist id="grp-dl"></datalist></div>
   <div class="fl mt12"><label>키워드 사전 (이 품목의 모든 판매페이지에 적용)</label><select id="gs-set"></select></div>
   <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><span style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" id="gs-ungroup">묶음 풀기</button><button class="btn btn-sm" id="gs-move"></button><button class="btn btn-sm" id="gs-ana" title="원하는 채널의 리뷰를 분석기로 보내 한 번만 분석해요 (보고서 보관함에 저장)">일회성 분석</button><button class="btn btn-sm btn-del" id="gs-del">품목 삭제</button></span><button class="btn btn-primary btn-sm" id="gs-save">저장</button></div>
@@ -66,21 +66,21 @@
   <p class="hint">주소는 나중에 품목 카드의 <b>판매페이지</b>에서 더 넣을 수 있어요. 처음에는 리뷰를 <b>전체</b> 가져와요.</p>
   <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:14px;"><button class="btn btn-primary btn-sm" id="own-go">추가하고 리뷰 가져오기</button></div>
   </div></div></div>
-<div class="modal-bg" id="pj-bg"><div class="modal" style="max-width:520px;"><div class="modal-head"><h3 id="pj-title">새 조사</h3><button class="btn btn-sm" id="pj-close">닫기</button></div>
+<div class="modal-bg" id="pj-bg"><div class="modal" style="max-width:520px;"><div class="modal-head"><h3 id="pj-title">새 그룹</h3><button class="btn btn-sm" id="pj-close">닫기</button></div>
   <div class="modal-body">
-  <div class="fl"><label>조사 이름</label><input type="text" id="pj-name" maxlength="120" placeholder="예: 2027 상반기 갈비탕 신제품 경쟁 조사"></div>
+  <div class="fl"><label>그룹 이름</label><input type="text" id="pj-name" maxlength="120" placeholder="예: 2027 상반기 갈비탕 신제품 경쟁 조사"></div>
   <div class="fl mt12"><label>메모 (목적 · 기간 등)</label><input type="text" id="pj-note" maxlength="300" placeholder="예: 출시 전 경쟁사 3종 비교, 3월까지"></div>
   <div class="fl mt12"><label>비교 대상 자사 품목</label><select id="pj-own"></select></div>
   <p class="hint" style="margin:-4px 0 8px;">고르면 비교 보고서에서 자사 관점(강점 · 약점 · 기회)으로 비교해요. 출시 전이면 비워 둬도 돼요.</p>
-  <div class="fl mt12"><label>키워드 사전 (조사 품목 전체에 적용)</label><select id="pj-set"></select></div>
+  <div class="fl mt12"><label>키워드 사전 (그룹 품목 전체에 적용)</label><select id="pj-set"></select></div>
   <p class="hint" style="margin:-4px 0 8px;">자사 품목과 같은 사전을 쓰면 비교가 가장 정확해요.</p>
-  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><span style="display:flex;gap:6px;"><button class="btn btn-sm" id="pj-arc">조사 종료</button><button class="btn btn-sm btn-del" id="pj-del">조사 지우기</button></span><button class="btn btn-primary btn-sm" id="pj-save">저장</button></div>
+  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><span style="display:flex;gap:6px;"><button class="btn btn-sm" id="pj-arc">그룹 닫기</button><button class="btn btn-sm btn-del" id="pj-del">그룹 지우기</button></span><button class="btn btn-primary btn-sm" id="pj-save">저장</button></div>
   </div></div></div>
 <div class="modal-bg" id="pi-bg"><div class="modal" style="max-width:520px;"><div class="modal-head"><h3 id="pi-title">품목 넣기</h3><button class="btn btn-sm" id="pi-close">닫기</button></div>
   <div class="modal-body"><div id="pi-list"></div>
   <div class="fl mt12"><label>또는 새 품목 만들기</label><input type="text" id="pi-new" maxlength="120" placeholder="예: 비비고 갈비탕"></div>
   <p class="hint">새 품목은 카드 아래 <b>판매페이지 주소 넣기</b>에서 리뷰를 가져오면 돼요.</p>
-  <div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn btn-primary btn-sm" id="pi-go">조사에 넣기</button></div></div></div></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn btn-primary btn-sm" id="pi-go">그룹에 넣기</button></div></div></div></div>
 <div class="modal-bg" id="pc-bg"><div class="modal" style="max-width:560px;"><div class="modal-head"><h3 id="pc-title">비교 보고서</h3><button class="btn btn-sm" id="pc-close">닫기</button></div>
   <div class="modal-body"><p class="hint" style="margin-bottom:6px;">비교할 품목을 골라 주세요 (최대 4개). 품목마다 모니터링 보고서를 써서 비교해요.</p><div id="pc-list"></div>
   <div class="fl mt12" id="pc-scope-row"><label>새로 만드는 보고서의 리뷰 기간</label><select id="pc-scope"><option value="1y">최근 1년</option><option value="6m">최근 6개월</option><option value="all">전체</option></select></div>
@@ -115,7 +115,7 @@
   async function latestDates(list){const m={};await Promise.all(list.map(async s=>{try{const{data}=await sb.from('review_records').select('review_date').eq('source_id',s.id).order('review_date',{ascending:false}).limit(1);m[s.id]=data&&data[0]?data[0].review_date:'';}catch(_){}}));return m;}
   // ── 품목(review_products) 단위로 판매페이지(채널)를 묶어서 보여줘요 ──
   // OWN_OK: review_products.is_own 칸이 있는지 (db/review_own.sql 실행 여부)
-  let GRP_OK=true,ORDER_OK=false,MGS=[],SRC=[],PRODS=[],SETS=[],LD={},GROUPS=[],MONR={},OWN_OK=true,PROJS=[],PROJ_OK=true,MONFULL={};const selUn=new Set();
+  let GRP_OK=true,ORDER_OK=false,SORT2_OK=false,MGS=[],SRC=[],PRODS=[],SETS=[],LD={},GROUPS=[],MONR={},OWN_OK=true,PROJS=[],PROJ_OK=true,MONFULL={};const selUn=new Set();
   const CH_ORDER=['컬리','네이버','쿠팡','카카오톡딜','카카오선물하기'];
   const chRank=c=>{const i=CH_ORDER.indexOf(c);return i<0?99:i;};
   const nf=n=>(n||0).toLocaleString('ko-KR');
@@ -143,7 +143,7 @@
     let p;try{p=await makeProduct(name,IS_MON,el.id==='u-prod'&&$('u-proj')?$('u-proj').value||null:null);}catch(e){alert('품목 만들기 실패: '+(e.message||e));el.value='';return;}
     el.innerHTML=el.id==='u-prod'?uProdOptions(p.id):prodOptions(p.id,el.dataset.none);el.value=p.id;el.dispatchEvent(new Event('pick'));});}
   function refreshProdSel(){const u=$('u-prod');if(!u)return;const v=u.value==='__new'?'':u.value;
-    const pj=$('u-proj');if(pj){const cur=pj.value;pj.innerHTML='<option value="">조사 없음</option>'+PROJS.filter(x=>!x.archived||x.id===cur).map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.name)}</option>`).join('');pj.style.display=PROJ_OK&&PROJS.length?'':'none';}
+    const pj=$('u-proj');if(pj){const cur=pj.value;pj.innerHTML='<option value="">그룹 없음</option>'+PROJS.filter(x=>!x.archived||x.id===cur).map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.name)}</option>`).join('');pj.style.display=PROJ_OK&&PROJS.length?'':'none';}
     u.innerHTML=uProdOptions(v);}
   // URL 입력칸의 품목 목록: 고른 조사에 든 품목만 (조사 없음이면 조사 미지정 품목)
   function uProdOptions(sel){const pj=$('u-proj')?$('u-proj').value:'';return prodOptions(sel,$('u-prod').dataset.none,p=>PROJ_OK?(p.project_id||'')===pj:true);}
@@ -191,23 +191,25 @@
   // ── 리뷰 수집함: 조사 단위로 묶기 ──
   function sourcesHTML(){
     const q=MF.q.trim().toLowerCase(),hit=g=>!q||g.name.toLowerCase().includes(q);
-    const gi=g=>GROUPS.indexOf(g),inP=id=>GROUPS.filter(g=>g.pid&&(prodOf(g.pid)||{}).project_id===id);
-    const act=PROJS.filter(p=>!p.archived),arc=PROJS.filter(p=>p.archived);
-    const loose=GROUPS.filter(g=>g.pid&&!PROJS.some(p=>p.id===(prodOf(g.pid)||{}).project_id)),un=GROUPS.find(g=>!g.pid);
-    const grid=L=>L.length?`<div class="mc-grid">${L.map(g=>monCardHTML(g,gi(g))).join('')}</div>`:'';
-    let h=PROJ_OK?'':'<div class="mon-warn">조사 기능을 쓰려면 관리자가 <b>db/review_projects.sql</b>을 실행해야 해요.</div>';
+    DND=SORT2_OK&&!q; // 검색 중에는 끌기 끔
+    const so=g=>{const v=(prodOf(g.pid)||{}).src_sort;return v==null?1e6:v;},bySo=L=>L.map((g,i)=>[g,i]).sort((a,b)=>so(a[0])-so(b[0])||a[1]-b[1]).map(x=>x[0]);
+    const gi=g=>GROUPS.indexOf(g),inP=id=>bySo(GROUPS.filter(g=>g.pid&&(prodOf(g.pid)||{}).project_id===id));
+    const act=PROJS.filter(p=>!p.archived).map((p,i)=>[p,i]).sort((a,b)=>(a[0].sort==null?1e6:a[0].sort)-(b[0].sort==null?1e6:b[0].sort)||a[1]-b[1]).map(x=>x[0]),arc=PROJS.filter(p=>p.archived);
+    const loose=bySo(GROUPS.filter(g=>g.pid&&!PROJS.some(p=>p.id===(prodOf(g.pid)||{}).project_id))),un=GROUPS.find(g=>!g.pid);
+    const grid=(L,k,none)=>L.length||(DND&&none)?`<div class="mc-grid" data-gkey="${esc(k||'')}">${L.map(g=>monCardHTML(g,gi(g))).join('')}${L.length?'':`<div class="mc-none" style="grid-column:1/-1;">${none}</div>`}</div>`:'';
+    let h=PROJ_OK?'':'<div class="mon-warn">그룹 기능을 쓰려면 관리자가 <b>db/review_projects.sql</b>을 실행해야 해요.</div>';
     // 조사 = 회색 구획. 오른쪽에 비교 보고서 · 품목 넣기 · 설정
     h+=act.map(p=>{const gs=inP(p.id),L=gs.filter(hit);if(q&&!L.length&&!p.name.toLowerCase().includes(q))return '';
       const own=p.own_product_id&&prodOf(p.own_product_id),tot=gs.reduce((a,g)=>a+g.total,0);
       const t=tip(`<div class="tc-h">${esc(p.name)}</div>${p.note?`<div style="margin-bottom:4px;">${esc(p.note)}</div>`:''}${tipRow('비교 대상 자사 품목',own?esc(own.name):'지정 안 함')}${tipRow('키워드 사전',p.keyword_set_id?esc(sName(p.keyword_set_id)):'지정 안 함')}${tipRow('품목 · 리뷰',gs.length+'개 · '+nf(tot)+'건')}`);
-      return `<details class="mg" open><summary><span class="mg-n"${t}>${esc(p.name)}</span><span class="hint">${gs.length}개</span>${own?`<span class="mb blue"${tip('비교 보고서에서 이 자사 품목을 기준으로 비교해요')}>vs ${esc(own.name)}</span>`:''}
-        <span class="mg-act"><button class="btn btn-sm btn-primary" data-pjcmp="${esc(p.id)}"${tip('조사 품목과 자사 품목의 보고서를 비교해요.<br>분석이 필요한 품목은 비용을 먼저 보여줘요.')}>비교 보고서 만들기</button>${p.cmp_id?`<a class="btn btn-sm" href="review-compare.html?cmp=${esc(p.cmp_id)}&proj=${esc(p.id)}">비교 보고서</a>`:''}<button class="btn btn-sm" data-pjadd="${esc(p.id)}">+ 품목</button><button class="btn btn-sm btn-ico" data-pjset="${esc(p.id)}" title="조사 설정 · 조사 종료">⚙</button></span></summary>
-        ${L.length?grid(L):`<div class="mc-none">${gs.length?'검색에 맞는 품목이 없어요.':'아직 품목이 없어요. <b>+ 품목</b>을 누르거나, 위 주소 입력칸에서 이 조사를 고르고 리뷰를 가져오세요.'}</div>`}</details>`;}).join('');
+      return `<details class="mg" open data-gname="${esc(p.id)}"><summary${DND?' data-dnd="1"':''}>${DND?`<span class="dh" title="그룹 이름 줄을 끌어서 그룹 순서 바꾸기">⠿</span>`:''}<span class="mg-n"${t}>${esc(p.name)}</span><span class="hint">${gs.length}개</span>${own?`<span class="mb blue"${tip('비교 보고서에서 이 자사 품목을 기준으로 비교해요')}>vs ${esc(own.name)}</span>`:''}
+        <span class="mg-act"><button class="btn btn-sm btn-primary" data-pjcmp="${esc(p.id)}"${tip('그룹 품목과 자사 품목의 보고서를 비교해요.<br>분석이 필요한 품목은 비용을 먼저 보여줘요.')}>비교 보고서 만들기</button>${p.cmp_id?`<a class="btn btn-sm" href="review-compare.html?cmp=${esc(p.cmp_id)}&proj=${esc(p.id)}">비교 보고서</a>`:''}<button class="btn btn-sm" data-pjadd="${esc(p.id)}">+ 품목</button><button class="btn btn-sm btn-ico" data-pjset="${esc(p.id)}" title="그룹 설정 · 닫기">⚙</button></span></summary>
+        ${L.length?grid(L,p.id):DND?grid([],p.id,'아직 품목이 없어요. <b>+ 품목</b>을 누르거나, 다른 그룹의 카드를 끌어다 놓으세요.'):`<div class="mc-none">${gs.length?'검색에 맞는 품목이 없어요.':'아직 품목이 없어요. <b>+ 품목</b>을 누르거나, 위 주소 입력칸에서 이 그룹을 고르고 리뷰를 가져오세요.'}</div>`}</details>`;}).join('');
     const LL=loose.filter(hit);
-    if(LL.length)h+=`<details class="mg none" open><summary><span class="mg-n"${tip('품목 ⚙ 설정에서 조사를 고를 수 있어요')}>${PROJ_OK&&PROJS.length?'조사 없음':'품목'}</span><span class="hint">${LL.length}개</span></summary>${grid(LL)}</details>`;
+    if(LL.length||(DND&&act.length))h+=`<details class="mg none" open data-gname=""><summary><span class="mg-n"${tip('품목 ⚙ 설정에서 그룹을 고르거나, 카드를 끌어 그룹으로 옮길 수 있어요')}>${PROJ_OK&&PROJS.length?'그룹 없음':'품목'}</span><span class="hint">${LL.length}개</span></summary>${grid(LL,'','그룹에서 뺄 품목을 여기로 끌어다 놓으세요.')}</details>`;
     if(un&&!q)h+=`<details class="mg none" open><summary><span class="mg-n"${tip('북마클릿 등으로 모은, 아직 품목이 없는 판매페이지예요.<br>같은 품목끼리 체크하고 품목을 골라 묶어 주세요.')}>품목 미지정</span><span class="hint">판매페이지 ${un.list.length}개</span></summary><div class="grp un"><div class="un-bar un-bar2"><span class="hint" id="un-cnt"></span><select id="un-prod" data-none="묶을 품목 고르기">${prodOptions('','묶을 품목 고르기')}</select><button class="btn btn-sm btn-primary" id="un-go" disabled>품목으로 묶기</button></div><div class="grp-rows">${un.list.map(x=>rowHTML(x,true)).join('')}</div></div></details>`;
-    if(arc.length&&!q)h+=`<details class="mg none arc"><summary><span class="mg-n">종료한 조사</span><span class="hint">${arc.length}개</span></summary><div class="arc-list">${arc.map(p=>`<div class="arc-row"><span class="arc-n">${esc(p.name)}</span><span class="hint">품목 ${inP(p.id).length}개</span><span style="flex:1"></span>${p.cmp_id?`<a class="btn btn-sm" href="review-compare.html?cmp=${esc(p.cmp_id)}&proj=${esc(p.id)}">비교 보고서</a>`:''}<button class="btn btn-sm" data-pjarc="${esc(p.id)}">다시 열기</button></div>`).join('')}</div></details>`;
-    if(!h)h='<div class="sc-empty">'+(q?'검색에 맞는 조사 · 품목이 없어요.':'아직 조사가 없어요. 오른쪽 위 <b>+ 새 조사</b>로 시작해 보세요.')+'</div>';
+    if(arc.length&&!q)h+=`<details class="mg none arc"><summary><span class="mg-n">닫은 그룹</span><span class="hint">${arc.length}개</span></summary><div class="arc-list">${arc.map(p=>`<div class="arc-row"><span class="arc-n">${esc(p.name)}</span><span class="hint">품목 ${inP(p.id).length}개</span><span style="flex:1"></span>${p.cmp_id?`<a class="btn btn-sm" href="review-compare.html?cmp=${esc(p.cmp_id)}&proj=${esc(p.id)}">비교 보고서</a>`:''}<button class="btn btn-sm" data-pjarc="${esc(p.id)}">다시 열기</button></div>`).join('')}</div></details>`;
+    if(!h)h='<div class="sc-empty">'+(q?'검색에 맞는 그룹 · 품목이 없어요.':'아직 그룹이 없어요. 오른쪽 위 <b>+ 새 그룹</b>로 시작해 보세요.')+'</div>';
     return h;}
   // 리뷰 수집함 그리기 (검색 · 미분석 수 계산 뒤에는 이것만 다시)
   function renderSrc(){const b=$('src-list');TIP={};b.innerHTML=sourcesHTML();
@@ -232,34 +234,34 @@
       $('un-go').addEventListener('click',async()=>{const pid=$('un-prod').value;if(!pid||pid==='__new'||!selUn.size)return;
         try{await assignProduct([...selUn],pid);selUn.clear();flash('✓ 품목으로 묶었어요');loadAll();}catch(e){alert('묶기 실패: '+(e.message||e));}});
       updUn();}
-    if(JOB||BATCH)busy(true);}
+    bindDnd(b);if(JOB||BATCH)busy(true);}
   async function archiveProject(p,to){if(to==null)to=!p.archived;
     const{error}=await sb.from('review_projects').update({archived:to,updated_at:new Date().toISOString()}).eq('id',p.id);if(error){alert('실패: '+error.message);return false;}
-    flash(to?'조사를 종료했어요 (맨 아래 종료한 조사에 보관)':'조사를 다시 열었어요');loadAll();return true;}
+    flash(to?'그룹을 닫았어요 (맨 아래 닫은 그룹에 보관)':'그룹을 다시 열었어요');loadAll();return true;}
   // 조사 만들기 · 설정
   function editProject(p){const isNew=!p;p=p||{};
-    $('pj-title').textContent=isNew?'새 조사':'조사 설정';
+    $('pj-title').textContent=isNew?'새 그룹':'그룹 설정';
     $('pj-name').value=p.name||'';$('pj-note').value=p.note||'';
     $('pj-own').innerHTML='<option value="">— 고르지 않음 —</option>'+PRODS.filter(x=>x.is_own).map(x=>`<option value="${esc(x.id)}"${x.id===p.own_product_id?' selected':''}>${esc(x.name)}</option>`).join('');
     const setOpts=cur=>'<option value="">— 고르지 않음 —</option>'+SETS.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.name)}</option>`).join('');
     $('pj-set').innerHTML=setOpts(p.keyword_set_id);
     // 자사 품목을 고르면 그 품목의 사전을 기본으로 (같은 사전이어야 비교가 정확해요)
     $('pj-own').onchange=()=>{if($('pj-set').value)return;const so=SRC.find(x=>x.product_id===$('pj-own').value&&x.keyword_set_id);if(so)$('pj-set').value=so.keyword_set_id;};
-    $('pj-del').style.display=$('pj-arc').style.display=isNew?'none':'';$('pj-arc').textContent=p.archived?'다시 열기':'조사 종료';
-    $('pj-arc').onclick=async()=>{if(!p.archived&&!confirm(`"${p.name}" 조사를 종료할까요?\n품목과 리뷰는 그대로 두고 맨 아래 '종료한 조사'로 접어 둬요.`))return;if(await archiveProject(p))$('pj-bg').classList.remove('show');};
+    $('pj-del').style.display=$('pj-arc').style.display=isNew?'none':'';$('pj-arc').textContent=p.archived?'다시 열기':'그룹 닫기';
+    $('pj-arc').onclick=async()=>{if(!p.archived&&!confirm(`"${p.name}" 그룹을 닫을까요?\n품목과 리뷰는 그대로 두고 맨 아래 '닫은 그룹'으로 접어 둬요.`))return;if(await archiveProject(p))$('pj-bg').classList.remove('show');};
     $('pj-bg').classList.add('show');setTimeout(()=>$('pj-name').focus(),50);
-    $('pj-save').onclick=async()=>{const name=$('pj-name').value.trim();if(!name){$('pj-name').focus();flash('조사 이름을 넣어 주세요');return;}
+    $('pj-save').onclick=async()=>{const name=$('pj-name').value.trim();if(!name){$('pj-name').focus();flash('그룹 이름을 넣어 주세요');return;}
       const row={name,note:$('pj-note').value.trim()||null,own_product_id:$('pj-own').value||null,keyword_set_id:$('pj-set').value||null,updated_at:new Date().toISOString()};
       let id=p.id;
       if(isNew){const{data,error}=await sb.from('review_projects').insert(row).select('*').single();if(error){alert('만들기 실패: '+error.message+(/review_projects/.test(error.message)?' (관리자: db/review_projects.sql 실행 필요)':''));return;}id=data.id;}
       else{const{error}=await sb.from('review_projects').update(row).eq('id',id);if(error){alert('저장 실패: '+error.message);return;}}
       if(row.keyword_set_id&&row.keyword_set_id!==p.keyword_set_id){await applyProjSet(id,row.keyword_set_id);}
-      $('pj-bg').classList.remove('show');flash(isNew?'✓ 조사를 만들었어요':'✓ 저장했어요');
+      $('pj-bg').classList.remove('show');flash(isNew?'✓ 그룹을 만들었어요':'✓ 저장했어요');
       if(isNew&&$('u-proj')){await loadAll();$('u-proj').value=id;refreshProdSel();return;}
       loadAll();};
-    $('pj-del').onclick=async()=>{if(!confirm(`"${p.name}" 조사를 지울까요?\n품목과 리뷰는 그대로 두고 '조사에 넣지 않은 품목'으로 옮겨요.`))return;
+    $('pj-del').onclick=async()=>{if(!confirm(`"${p.name}" 그룹을 지울까요?\n품목과 리뷰는 그대로 두고 '그룹 없음'으로 옮겨요.`))return;
       const{error}=await sb.from('review_projects').delete().eq('id',p.id);if(error){alert('삭제 실패: '+error.message);return;}
-      $('pj-bg').classList.remove('show');flash('조사를 지웠어요');loadAll();};}
+      $('pj-bg').classList.remove('show');flash('그룹을 지웠어요');loadAll();};}
   // 조사 사전을 조사 품목의 판매페이지에 연결
   async function applyProjSet(projId,setId){const pids=PRODS.filter(x=>x.project_id===projId).map(x=>x.id);if(!pids.length||!setId)return;
     await sb.from('review_sources').update({keyword_set_id:setId}).in('product_id',pids);}
@@ -272,15 +274,15 @@
     $('pi-go').onclick=async()=>{const ids=[...$('pi-list').querySelectorAll('input:checked')].map(x=>x.value),nm=$('pi-new').value.trim();
       if(!ids.length&&!nm){flash('품목을 고르거나 새 품목 이름을 넣어 주세요');return;}
       try{if(ids.length){const{error}=await sb.from('review_products').update({project_id:p.id}).in('id',ids);if(error)throw error;PRODS.forEach(x=>{if(ids.includes(x.id))x.project_id=p.id;});}
-        if(nm){const ex=PRODS.find(x=>x.name.toLowerCase()===nm.toLowerCase());if(ex&&ex.is_own){alert('"'+ex.name+'"은(는) 자사 품목이에요. 자사 품목은 조사 설정의 비교 대상으로 고르세요.');return;}
+        if(nm){const ex=PRODS.find(x=>x.name.toLowerCase()===nm.toLowerCase());if(ex&&ex.is_own){alert('"'+ex.name+'"은(는) 자사 품목이에요. 자사 품목은 그룹 설정의 비교 대상으로 고르세요.');return;}
           if(ex){const{error}=await sb.from('review_products').update({project_id:p.id}).eq('id',ex.id);if(error)throw error;ex.project_id=p.id;}else await makeProduct(nm,false,p.id);}
         if(p.keyword_set_id)await applyProjSet(p.id,p.keyword_set_id);
-        $('pi-bg').classList.remove('show');flash('✓ 조사에 넣었어요');loadAll();}catch(e){alert('실패: '+(e.message||e));}};}
+        $('pi-bg').classList.remove('show');flash('✓ 그룹에 넣었어요');loadAll();}catch(e){alert('실패: '+(e.message||e));}};}
   // 비교 보고서: 자사 품목 + 조사 품목의 모니터링 보고서를 비교. 보고서가 없거나 새 리뷰가 있으면 먼저 차례로 만들어요
   function openCompare(p){
     const own=p.own_product_id&&prodOf(p.own_product_id);
     const items=(own?[own]:[]).concat(PRODS.filter(x=>x.project_id===p.id&&!x.is_own));
-    if(items.length<2){alert(own?'조사에 경쟁 품목을 하나 이상 넣어 주세요.':'비교할 품목이 2개 이상 있어야 해요. 조사 설정에서 비교 대상 자사 품목을 고르거나, 품목을 더 넣어 주세요.');return;}
+    if(items.length<2){alert(own?'그룹에 경쟁 품목을 하나 이상 넣어 주세요.':'비교할 품목이 2개 이상 있어야 해요. 그룹 설정에서 비교 대상 자사 품목을 고르거나, 품목을 더 넣어 주세요.');return;}
     const info=x=>{const srcs=SRC.filter(z=>z.product_id===x.id),m=MONR[x.id],n=sum(srcs);
       const stale=m&&srcs.some(z=>z.last_added>0&&z.last_ingest_at&&z.last_ingest_at>(m.updated_at||m.created_at||''));
       const setOk=srcs.some(z=>z.keyword_set_id)||(x.id!==(own||{}).id&&!!p.keyword_set_id);
@@ -294,7 +296,7 @@
     const upd=()=>{const S=sel(),todo=S.filter(r=>!r.m||r.stale),newN=S.filter(r=>!r.m).reduce((a,r)=>a+r.n,0),bad=S.filter(r=>!r.srcs.length||(!r.m&&!r.setOk));
       $('pc-scope-row').style.display=S.some(r=>!r.m)?'':'none';
       const sc=$('pc-scope').value,factor=sc==='all'?1:sc==='1y'?0.6:0.4;
-      $('pc-msg').innerHTML=bad.length?`<span class="warn">${bad.map(r=>esc(r.x.name)).join(', ')}: ${bad.some(r=>!r.srcs.length)?'판매페이지를 넣거나 ':''}조사 설정에서 키워드 사전을 골라 주세요.</span>`:
+      $('pc-msg').innerHTML=bad.length?`<span class="warn">${bad.map(r=>esc(r.x.name)).join(', ')}: ${bad.some(r=>!r.srcs.length)?'판매페이지를 넣거나 ':''}그룹 설정에서 키워드 사전을 골라 주세요.</span>`:
         S.length<2?'2개 이상 골라 주세요.':S.length>4?'<span class="warn">한 번에 4개까지 비교할 수 있어요.</span>':
         todo.length?`보고서 ${todo.length}개를 먼저 ${todo.some(r=>!r.m)?'만들고':'분석하고'} 비교해요.${newN?` 새로 만드는 보고서 비용은 대략 ${nf(Math.max(1,Math.round(newN*factor*0.5)))}원이에요.`:''} 분석 화면이 차례로 넘어가니 창을 닫지 마세요.`:'모든 품목에 보고서가 있어요. 바로 비교해요.';
       $('pc-go').disabled=!!bad.length||S.length<2||S.length>4;$('pc-go').textContent=todo.length?`보고서 ${todo.length}개 ${todo.some(r=>!r.m)?'만들고':'분석하고'} 비교하기`:'비교 보기';};
@@ -462,8 +464,8 @@
       const stop=ev=>{ev.stopPropagation();ev.preventDefault();};window.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',stop,{capture:true}),50);
       if(cancel||!D.tgt)return;const T=D.tgt;
       if(D.t==='card'){const key=T.grid.dataset.gkey||'',ids=[...T.grid.querySelectorAll('.mc')].map(x=>x.dataset.pid).filter(x=>x!==D.pid);
-        let at=ids.length;if(T.card)at=ids.indexOf(T.card.dataset.pid)+(T.sd==='a'?1:0);ids.splice(at,0,D.pid);await saveCardOrder(key,ids,D.pid);}
-      else{const names=[...b.querySelectorAll('details.mg')].map(x=>x.dataset.gname).filter(x=>x&&x!==D.name);names.splice(names.indexOf(T.d.dataset.gname)+(T.after?1:0),0,D.name);await saveGroupOrder(names);}};
+        let at=ids.length;if(T.card)at=ids.indexOf(T.card.dataset.pid)+(T.sd==='a'?1:0);ids.splice(at,0,D.pid);await (IS_MON?saveCardOrder:saveSrcCardOrder)(key,ids,D.pid);}
+      else{const names=[...b.querySelectorAll('details.mg')].map(x=>x.dataset.gname).filter(x=>x&&x!==D.name);names.splice(names.indexOf(T.d.dataset.gname)+(T.after?1:0),0,D.name);await (IS_MON?saveGroupOrder:saveProjOrder)(names);}};
     window.addEventListener('pointerup',()=>end(false));window.addEventListener('pointercancel',()=>end(true));
     window.addEventListener('keydown',e=>{if(e.key==='Escape'&&P&&P.on)end(true);});}
   async function saveCardOrder(key,ids,moved){const grp=key||null,mp=prodOf(moved),ch=[];
@@ -474,6 +476,16 @@
     catch(e){alert('순서 저장 실패: '+(e.message||e));loadAll();}}
   async function saveGroupOrder(names){MGS=names.map((name,i)=>({name,sort:i}));renderMon();
     const{error}=await sb.from('review_mon_groups').upsert(MGS.map(x=>Object.assign({updated_at:new Date().toISOString()},x)),{onConflict:'name'});if(error){alert('그룹 순서 저장 실패: '+error.message);loadAll();}}
+  // 리뷰 수집함: 품목 카드 순서 · 그룹 옮기기 (key = 그룹 id, '' = 그룹 없음)
+  async function saveSrcCardOrder(key,ids,moved){const pj=key||null,mp=prodOf(moved),ch=[];
+    ids.forEach((pid,i)=>{const p=prodOf(pid);if(!p)return;const row={};if(p.src_sort!==i)row.src_sort=i;if(pid===moved&&(p.project_id||null)!==pj)row.project_id=pj;if(Object.keys(row).length){Object.assign(p,row);ch.push([pid,row]);}});
+    if(!ch.length)return;GROUPS=groupsOf();renderSrc();
+    try{const res=await Promise.all(ch.map(([pid,row])=>sb.from('review_products').update(row).eq('id',pid)));const bad=res.find(x=>x.error);if(bad)throw bad.error;
+      if(mp&&ch.some(([pid,row])=>pid===moved&&'project_id' in row)){const pn=(PROJS.find(x=>x.id===pj)||{}).name;flash('✓ "'+mp.name+'"을(를) '+(pn||'그룹 없음')+'(으)로 옮겼어요');}}
+    catch(e){alert('순서 저장 실패: '+(e.message||e));loadAll();}}
+  async function saveProjOrder(ids){const ch=[];ids.forEach((id,i)=>{const p=PROJS.find(x=>x.id===id);if(p&&p.sort!==i){p.sort=i;ch.push([id,i]);}});if(!ch.length)return;renderSrc();
+    try{const res=await Promise.all(ch.map(([id,i])=>sb.from('review_projects').update({sort:i}).eq('id',id)));const bad=res.find(x=>x.error);if(bad)throw bad.error;}
+    catch(e){alert('그룹 순서 저장 실패: '+(e.message||e));loadAll();}}
   // 품목 모니터링 그리기 (검색 · 보기 바꿀 때는 이것만 다시)
   function renderMon(){const b=$('src-list');TIP={};b.innerHTML=monitorHTML();
     const on=(root,sel,fn)=>root.querySelectorAll(sel).forEach(x=>x.addEventListener('click',e=>{e.preventDefault();fn(x);}));
@@ -498,6 +510,8 @@
     OWN_OK=!r[1].error;
     if(!OWN_OK){r[1]=await sb.from('review_products').select('id,name').order('name');}
     if(r[0].error){b.innerHTML='<div class="sc-empty">불러오기 실패: '+esc(r[0].error.message)+' (db/review_sources.sql 실행 필요)</div>';return;}
+    // 리뷰 수집함 끌어 옮기기용 순서 칸 (그룹: review_projects.sort, 품목: review_products.src_sort)
+    SORT2_OK=false;if(!IS_MON&&PROJ_OK){const{data:ss,error:se}=await sb.from('review_products').select('id,src_sort');if(!se){SORT2_OK=!PROJS.length||('sort' in PROJS[0]);const m={};(ss||[]).forEach(x=>m[x.id]=x.src_sort);(r[1].data||[]).forEach(p=>p.src_sort=m[p.id]);}}
     SRC=(r[0].data||[]).filter(x=>!(x.product_name==='연결 테스트'&&!x.review_count));PRODS=(r[1].data||[]).map(p=>Object.assign({is_own:false},p));SETS=r[2].data||[];
     refreshProdSel();
     if(IS_MON&&!OWN_OK){b.innerHTML='<div class="sc-empty">자사 품목 구분 칸이 아직 없어요. (관리자: db/review_own.sql 실행 필요)</div>';return;}
@@ -546,16 +560,16 @@
     const grpList=()=>[...new Set(PRODS.map(x=>x.mon_group).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
     $('gs-grp-row').style.display=IS_MON&&GRP_OK?'':'none';$('gs-grp').value=(prodOf(g.pid)||{}).mon_group||'';$('grp-dl').innerHTML=grpList().map(x=>`<option value="${esc(x)}">`).join('');
     const gp=$('gs-proj-row');gp.style.display=!IS_MON&&PROJ_OK&&PROJS.length?'':'none';
-    $('gs-proj').innerHTML='<option value="">— 조사에 넣지 않음 —</option>'+PROJS.filter(x=>!x.archived||x.id===(prodOf(g.pid)||{}).project_id).map(x=>`<option value="${esc(x.id)}"${x.id===(prodOf(g.pid)||{}).project_id?' selected':''}>${esc(x.name)}</option>`).join('');
+    $('gs-proj').innerHTML='<option value="">— 그룹 없음 —</option>'+PROJS.filter(x=>!x.archived||x.id===(prodOf(g.pid)||{}).project_id).map(x=>`<option value="${esc(x.id)}"${x.id===(prodOf(g.pid)||{}).project_id?' selected':''}>${esc(x.name)}</option>`).join('');
     const mv=$('gs-move');mv.style.display=OWN_OK?'':'none';
     mv.textContent=IS_MON?'리뷰 수집함으로 옮기기':'자사 품목으로 옮기기';
-    mv.title=IS_MON?'자사 품목 모니터링에서 빼고 리뷰 수집함(경쟁·조사)으로 옮겨요':'품목 모니터링(자사 품목)으로 옮겨요 — 출시한 신제품 등';
+    mv.title=IS_MON?'자사 품목 모니터링에서 빼고 리뷰 수집함으로 옮겨요':'품목 모니터링(자사 품목)으로 옮겨요 — 출시한 신제품 등';
     $('grp-bg').classList.add('show');
     $('gs-save').onclick=async()=>{const nm=$('gs-name').value.trim();if(!nm){flash('품목 이름을 넣어 주세요');return;}
       if(nm!==g.name){const{error}=await sb.from('review_products').update({name:nm}).eq('id',g.pid);if(error){alert('이름 변경 실패: '+(/duplicate|unique/i.test(error.message)?'같은 이름의 품목이 이미 있어요.':error.message));return;}}
       if(g.list.length){const{error:e2}=await sb.from('review_sources').update({keyword_set_id:$('gs-set').value||null}).eq('product_id',g.pid);if(e2){alert('저장 실패: '+e2.message);return;}}
       if(IS_MON&&GRP_OK){const ng=$('gs-grp').value.trim()||null;if(ng!==((prodOf(g.pid)||{}).mon_group||null)){const{error:e4}=await sb.from('review_products').update({mon_group:ng}).eq('id',g.pid);if(e4){alert('그룹 저장 실패: '+e4.message);return;}}}
-      if(!IS_MON&&PROJ_OK&&PROJS.length){const np=$('gs-proj').value||null;if(np!==((prodOf(g.pid)||{}).project_id||null)){const{error:e3}=await sb.from('review_products').update({project_id:np}).eq('id',g.pid);if(e3){alert('조사 변경 실패: '+e3.message);return;}}}
+      if(!IS_MON&&PROJ_OK&&PROJS.length){const np=$('gs-proj').value||null;if(np!==((prodOf(g.pid)||{}).project_id||null)){const{error:e3}=await sb.from('review_products').update({project_id:np}).eq('id',g.pid);if(e3){alert('그룹 변경 실패: '+e3.message);return;}}}
       $('grp-bg').classList.remove('show');flash('✓ 저장했어요');loadAll();};
     $('gs-ungroup').onclick=async()=>{if(!confirm(`"${g.name}" 품목 묶음을 풀까요?\n판매페이지와 리뷰는 그대로 두고 리뷰 수집함의 '품목 미지정'으로 옮겨요.`))return;
       const{error}=await sb.from('review_sources').update({product_id:null}).eq('product_id',g.pid);if(error){alert('실패: '+error.message);return;}
@@ -676,7 +690,7 @@
     $('u-url').addEventListener('keydown',e=>{if(e.key==='Enter')$('u-go').click();});
     bindProdSel($('u-prod'));
     if($('u-proj'))$('u-proj').addEventListener('change',()=>{$('u-prod').value='';refreshProdSel();});}
-  if($('pj-open'))$('pj-open').addEventListener('click',()=>{if(!PROJ_OK){alert('조사 기능을 쓰려면 관리자가 db/review_projects.sql을 실행해야 해요.');return;}editProject(null);});
+  if($('pj-open'))$('pj-open').addEventListener('click',()=>{if(!PROJ_OK){alert('그룹 기능을 쓰려면 관리자가 db/review_projects.sql을 실행해야 해요.');return;}editProject(null);});
   // DB(jsonb)가 못 받는 글자 지우기: \u0000 같은 제어 문자, 짝 없는 서로게이트(깨진 이모지)
   const cleanStr=v=>typeof v!=='string'?v:v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'');
   const cleanRow=r=>{const o={};for(const k in r)o[k]=cleanStr(r[k]);return o;};
