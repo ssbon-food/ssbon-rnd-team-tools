@@ -688,22 +688,38 @@
     if(!extVer()){openExtHelp(false);return;}
     if(specs.some(x=>/kakao\.com/i.test(x.url||''))&&vcmp(extVer(),'1.2.0')<0){openExtHelp(true);flash('카카오 채널은 리뷰 수집기 v1.2.0부터 돼요 — 업데이트해 주세요');return;}
     if(JOB||BATCH){flash('이미 가져오는 중이에요');return;}
-    BATCH={items:specs,i:0,res:[],after};busy(true);runNext();}
-  const stepTag=()=>BATCH&&BATCH.items.length>1?`(${BATCH.i+1}/${BATCH.items.length}) `:'';
-  function runNext(){const sp=BATCH.items[BATCH.i];
-    JOB=Object.assign({reqId:'r'+Date.now()+'_'+BATCH.i},sp);
-    jobShow(stepTag()+(sp.label||'리뷰 가져오기'),'준비 중...',0);
+    BATCH={items:specs.slice(),left:specs.map((_,i)=>i),i:0,k:0,res:[],after,cpAt:0};busy(true);runNext();}
+  // 쿠팡은 짧은 시간에 여러 판매페이지를 열면 막아요(HTTP 403) → 쿠팡끼리는 간격을 두고, 그동안 다른 채널을 먼저 가져와요.
+  // 쿠팡이 막아서 실패하면 1분 넘게 쉬었다가 맨 끝에서 한 번 더 시도해요.
+  const CP_RE=/coupang\.com/i,CP_GAP=40000,CP_RETRY_GAP=90000;
+  const isCp=sp=>CP_RE.test(sp.url||'');
+  const stepTag=()=>BATCH&&BATCH.items.length>1?`(${Math.min(BATCH.k,BATCH.items.length)}/${BATCH.items.length}) `:'';
+  function runNext(){
+    if(BATCH.stop){finishBatch();return;}
+    const now=Date.now(),pick=BATCH.left.findIndex(j=>!isCp(BATCH.items[j])||now>=BATCH.cpAt);
+    if(pick<0){const sec=Math.ceil((BATCH.cpAt-now)/1000);
+      jobShow(stepTag()+'쿠팡 차례 기다리는 중',`쿠팡이 막지 않도록 ${sec}초 쉬었다가 이어서 가져와요`+(BATCH.res.length?'\n'+BATCH.res.map(r=>r.ch+' '+(r.ok?'+'+nf(r.added):'실패')).join(' · '):''),-1);
+      clearTimeout(BATCH.tm);BATCH.tm=setTimeout(runNext,1000);return;}
+    const j=BATCH.left.splice(pick,1)[0],sp=BATCH.items[j];BATCH.i=j;if(!sp.retried)BATCH.k++;
+    JOB=Object.assign({reqId:'r'+Date.now()+'_'+j},sp);
+    jobShow(stepTag()+(sp.label||'리뷰 가져오기')+(sp.retried?' · 다시 시도':''),'준비 중...',0);
     window.postMessage({__ssbonPage:1,type:'extract',reqId:JOB.reqId,url:sp.url,sort:sp.sort,limit:sp.limit,since:sp.since||''},location.origin);}
-  function finishOne(ok,msg,added){
-    BATCH.res.push({ch:JOB.channel||'',ok,msg,added:added||0});JOB=null;BATCH.i++;
-    if(BATCH.i<BATCH.items.length&&!BATCH.stop){setTimeout(runNext,500);return;}
+  function finishOne(ok,msg,added){const sp=BATCH.items[BATCH.i],cp=isCp(sp);
+    if(cp){const blocked=!ok&&/HTTP 403|HTTP 429|탭이 닫혀|불러오지 못했어요|응답하지 않아/.test(msg||'');
+      BATCH.cpAt=Date.now()+(blocked?CP_RETRY_GAP:CP_GAP);
+      if(blocked&&!sp.retried&&!BATCH.stop){BATCH.items[BATCH.i]=Object.assign({},sp,{retried:true});BATCH.left.push(BATCH.i);JOB=null;setTimeout(runNext,500);return;}}
+    BATCH.res.push({ch:JOB.channel||(cp?'쿠팡':''),ok,msg,added:added||0});JOB=null;
+    if(BATCH.left.length&&!BATCH.stop){setTimeout(runNext,500);return;}
+    finishBatch();}
+  function finishBatch(){clearTimeout(BATCH.tm);
     const R=BATCH.res,after=BATCH.stop?null:BATCH.after;BATCH=null;busy(false);loadAll();
+    if(!R.length){jobShow(null,'멈췄어요',null,'fail');return;}
     if(R.length===1)jobShow(null,R[0].msg,R[0].ok?100:null,R[0].ok?'ok':'fail');
     else{const tot=R.reduce((a,r)=>a+r.added,0),bad=R.filter(r=>!r.ok);
       $('job-title').textContent='새 리뷰 '+nf(tot)+'건';
       jobShow(null,R.map(r=>r.ch+' '+(r.ok?'+'+nf(r.added):'실패')).join(' · ')+(bad.length?'\n'+bad.map(r=>r.ch+': '+r.msg).join('\n'):''),100,bad.length===R.length?'fail':'ok');}
     if(after)after(R);}
-  $('job-x').addEventListener('click',()=>{if(JOB){if(BATCH)BATCH.stop=true;window.postMessage({__ssbonPage:1,type:'cancel',reqId:JOB.reqId},location.origin);}else $('job').className='job';});
+  $('job-x').addEventListener('click',()=>{if(JOB){if(BATCH)BATCH.stop=true;window.postMessage({__ssbonPage:1,type:'cancel',reqId:JOB.reqId},location.origin);}else if(BATCH){BATCH.stop=true;runNext();}else $('job').className='job';});
   if($('u-go')){
     $('u-go').addEventListener('click',()=>{const u=$('u-url').value.trim();
       if(!u){$('u-url').focus();flash('판매페이지 주소를 넣어 주세요');return;}
