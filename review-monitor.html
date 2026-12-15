@@ -94,7 +94,7 @@
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
   <link rel="stylesheet" href="theme.css" />
-<link rel="stylesheet" href="review-collect.css?v=1.41.0" />
+<link rel="stylesheet" href="review-collect.css?v=1.42.0" />
 </head>
 <body class="rv" data-page="monitor">
 <nav class="ssbon-nav">
@@ -147,7 +147,7 @@
         <div class="url-ext" id="u-ext"></div>
         <details class="src-guide"><summary>사용 방법</summary>
           <ol>
-            <li>정기적으로 지켜볼 제품을 <b>+ 모니터링 품목 추가</b>로 넣어요. 품목 이름, 그룹(예: 죽, 찜·탕), 컬리·쿠팡·네이버 판매페이지 주소를 함께 넣을 수 있어요. 리뷰 수집함에 있던 품목 이름을 고르면 리뷰째로 옮겨와요.</li>
+            <li>정기적으로 지켜볼 제품을 <b>+ 모니터링 품목 추가</b>로 넣어요. 품목 이름, 그룹(예: 죽, 찜·탕), 컬리·쿠팡·네이버·카카오 판매페이지 주소를 함께 넣을 수 있어요. 리뷰 수집함에 있던 품목 이름을 고르면 리뷰째로 옮겨와요.</li>
             <li><b>수집 + 업데이트</b>를 누르면 모든 판매페이지에서 새 리뷰를 가져온 뒤, 모니터링 보고서에 <b>새 리뷰만</b> 더해 분석해요. 처음에는 보고서에 넣을 기간을 골라요.</li>
             <li>채널(컬리 · 네이버 · 쿠팡)을 누르면 판매페이지를 관리하고 리뷰를 볼 수 있어요. <b>+</b>로 판매페이지를 더 넣어요.</li>
             <li>긍정 · 부정 키워드를 누르면 그 키워드로 분류된 리뷰 원문을 보여줘요. 숫자나 이름에 마우스를 올리면 자세한 내용이 떠요.</li>
@@ -159,9 +159,9 @@
     </div>
 </div></div>
 <div id="flash"></div>
-<script src="review-collect.js?v=1.41.0"></script>
+<script src="review-collect.js?v=1.42.0"></script>
 <script>
-(function(){var BUILD='1.41.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.42.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

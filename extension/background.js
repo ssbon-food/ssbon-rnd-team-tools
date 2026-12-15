@@ -1,25 +1,40 @@
 // 순수본 리뷰 수집기 — 백그라운드
 // 업무도구(리뷰 수집함)에서 판매페이지 주소를 받으면: 뒤쪽 탭으로 열기 → 추출 코드 실행 → 결과를 업무도구로 돌려보냄
-const EXTRACTORS = {
-  kurly: 'extractors/kurly.js',
-  coupang: 'extractors/coupang.js',
-  naver: 'extractors/naver.js',
-};
+// 지원하는 판매페이지 목록 — 업무도구 사이트의 extension/channels.json을 받아 써요(새 채널을 다시 설치 없이 추가).
+// 받지 못하면 아래 내장 목록. host·path는 정규식, url의 $h1·$1은 host·path 괄호 부분.
+const BUNDLED_CHANNELS = [
+  { key: 'kurly', channel: '컬리', host: '^(?:www\\.)?kurly\\.com$', path: '^/goods/(\\d+)', url: 'https://www.kurly.com/goods/$1', file: 'extractors/kurly.js', wait: 1000 },
+  { key: 'coupang', channel: '쿠팡', host: '^(?:www\\.|m\\.)?coupang\\.com$', path: '^/(?:vp|vm)/products/(\\d+)', url: 'https://www.coupang.com/vp/products/$1', file: 'extractors/coupang.js', wait: 1000 },
+  { key: 'naver', channel: '네이버', host: '^(?:m\\.)?(smartstore|brand)\\.naver\\.com$', path: '^/([^/]+)/products/(\\d+)', url: 'https://$h1.naver.com/$1/products/$2', file: 'extractors/naver.js', wait: 2500 },
+  { key: 'kakaotalkdeal', channel: '카카오톡딜', host: '^(?:m\\.)?store\\.kakao\\.com$', path: '^/([^/]+)/products/(\\d+)', url: 'https://store.kakao.com/$1/products/$2', file: 'extractors/kakaotalkdeal.js', wait: 1500 },
+  { key: 'kakaogift', channel: '카카오선물하기', host: '^gift\\.kakao\\.com$', path: '^/product/(\\d+)', url: 'https://gift.kakao.com/product/$1', file: 'extractors/kakaogift.js', wait: 1500 },
+];
+let CHANNELS = BUNDLED_CHANNELS, chAt = 0;
+async function loadChannels() {
+  if (Date.now() - chAt < 10 * 60 * 1000) return CHANNELS;
+  chAt = Date.now();
+  try {
+    const j = JSON.parse(await fetchCode('channels.json'));
+    if (j && Array.isArray(j.channels) && j.channels.length) CHANNELS = j.channels;
+  } catch (e) { console.warn('채널 목록을 받지 못했어요 — 내장 목록 사용', e); }
+  return CHANNELS;
+}
+const chNames = () => CHANNELS.map((c) => c.channel).filter((v, i, a) => a.indexOf(v) === i).join('·');
 
 // 지원하는 판매페이지 주소만 열어요 (그 밖의 주소는 거절)
 function parseUrl(raw) {
   let u;
   try { u = new URL(String(raw || '').trim()); } catch (e) { return null; }
   if (!/^https?:$/.test(u.protocol)) return null;
-  const host = u.hostname.replace(/^www\./, '');
-  let m;
-  if (host === 'kurly.com' && (m = u.pathname.match(/^\/goods\/(\d+)/)))
-    return { key: 'kurly', channel: '컬리', id: m[1], url: 'https://www.kurly.com/goods/' + m[1] };
-  if ((host === 'coupang.com' || host === 'm.coupang.com') && (m = u.pathname.match(/^\/(?:vp|vm)\/products\/(\d+)/)))
-    return { key: 'coupang', channel: '쿠팡', id: m[1], url: 'https://www.coupang.com/vp/products/' + m[1] };
-  if ((m = host.match(/^(?:m\.)?(smartstore|brand)\.naver\.com$/))) {
-    const p = u.pathname.match(/^\/([^/]+)\/products\/(\d+)/);
-    if (p) return { key: 'naver', channel: '네이버', id: p[2], url: 'https://' + m[1] + '.naver.com/' + p[1] + '/products/' + p[2] };
+  for (const c of CHANNELS) {
+    try {
+      const hm = u.hostname.match(new RegExp(c.host, 'i'));
+      if (!hm) continue;
+      const pm = u.pathname.match(new RegExp(c.path));
+      if (!pm) continue;
+      const url = c.url.replace(/\$h(\d)/g, (_, i) => hm[+i] || '').replace(/\$(\d)/g, (_, i) => pm[+i] || '');
+      return { key: c.key, channel: c.channel, file: c.file, wait: c.wait || 1000, id: pm[pm.length - 1], url };
+    } catch (e) {}
   }
   return null;
 }
@@ -36,15 +51,21 @@ async function fetchCode(path) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
 }
-async function injectExtractor(tabId, key) {
+async function injectExtractor(tabId, info) {
   if (userScriptsOn()) {
     try {
-      const [c1, c2] = await Promise.all([fetchCode('extractors/common.js'), fetchCode(EXTRACTORS[key])]);
+      const [c1, c2] = await Promise.all([fetchCode('extractors/common.js'), fetchCode(info.file)]);
       await chrome.userScripts.execute({ target: { tabId }, world: 'MAIN', js: [{ code: c1 }, { code: c2 }] });
       return 'remote';
     } catch (e) { console.warn('최신 추출 코드 실행 실패 — 내장 코드 사용', e); }
   }
-  await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', files: ['extractors/common.js', EXTRACTORS[key]] });
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', files: ['extractors/common.js', info.file] });
+  } catch (e) {
+    if (/Could not load file|not found/i.test(String(e && e.message))) throw new Error(info.channel + ' 추출 코드가 이 버전의 리뷰 수집기에 없어요. 리뷰 수집기의 자동 업데이트를 켜거나 새 버전으로 업데이트해 주세요.');
+    if (/Cannot access|permission/i.test(String(e && e.message))) throw new Error(info.channel + ' 사이트 권한이 없어요. 리뷰 수집기를 새 버전으로 업데이트해 주세요.');
+    throw e;
+  }
   return 'bundled';
 }
 
@@ -77,10 +98,10 @@ async function runJob(job) {
     job.shopTab = tab.id;
     await waitLoaded(tab.id, 60000);
     if (job.cancelled) throw new Error('취소했어요.');
-    await sleep(info.key === 'naver' ? 2500 : 1000);
+    await sleep(info.wait || 1000);
     const target = { tabId: tab.id };
     await chrome.scripting.executeScript({ target, files: ['relay.js'] });
-    job.codeFrom = await injectExtractor(tab.id, info.key);
+    job.codeFrom = await injectExtractor(tab.id, info);
     toPage(job, { type: 'progress', text: info.channel + ' 리뷰 가져오는 중...', pct: 0, count: 0 });
     const [res] = await chrome.scripting.executeScript({
       target,
@@ -117,12 +138,9 @@ async function pump() {
   }
 }
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg || !msg.type) return;
-  if (msg.type === 'status') { sendResponse({ version: chrome.runtime.getManifest().version, auto: userScriptsOn() }); return; }
-  if (msg.type === 'extract') {
+function startExtract(msg, sender, sendResponse) {
     const info = parseUrl(msg.url);
-    if (!info) { sendResponse({ error: '지원하지 않는 주소예요. 컬리·쿠팡·네이버(스마트스토어·브랜드스토어) 상품 페이지 주소를 넣어 주세요.' }); return; }
+    if (!info) { sendResponse({ error: '지원하지 않는 주소예요. ' + chNames() + ' 상품 페이지 주소를 넣어 주세요.' }); return; }
     if (!sender.tab) { sendResponse({ error: '업무도구 페이지에서만 쓸 수 있어요.' }); return; }
     const limit = Math.max(0, parseInt(msg.limit, 10) || 0);
     const since = /^\d{4}-\d{2}-\d{2}$/.test(msg.since || '') ? msg.since : '';
@@ -130,7 +148,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (running || queue.length > 1) toPage(queue[queue.length - 1], { type: 'progress', text: '앞의 추출이 끝나면 시작해요...', pct: 0, count: 0 });
     sendResponse({ ok: true, channel: info.channel, url: info.url });
     pump();
-    return;
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || !msg.type) return;
+  if (msg.type === 'status') { sendResponse({ version: chrome.runtime.getManifest().version, auto: userScriptsOn() }); loadChannels(); return; }
+  if (msg.type === 'extract') {
+    loadChannels().then(() => startExtract(msg, sender, sendResponse));
+    return true;
   }
   if (msg.type === 'progress') {
     if (running && sender.tab && sender.tab.id === running.shopTab) {

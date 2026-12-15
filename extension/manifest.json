@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "순수본 리뷰 수집기",
-  "version": "1.1.0",
-  "description": "연구개발팀 업무도구의 리뷰 수집함에서 판매페이지 주소로 리뷰를 가져와요.",
+  "version": "1.2.0",
+  "description": "연구개발팀 업무도구에서 판매페이지 주소로 리뷰를 가져와요. (컬리 · 쿠팡 · 네이버 · 카카오톡딜 · 카카오 선물하기)",
   "permissions": [
     "scripting",
     "userScripts"
@@ -11,8 +11,23 @@
     "https://www.kurly.com/*",
     "https://api.kurly.com/*",
     "https://www.coupang.com/*",
+    "https://m.coupang.com/*",
     "https://smartstore.naver.com/*",
     "https://brand.naver.com/*",
+    "https://m.smartstore.naver.com/*",
+    "https://m.brand.naver.com/*",
+    "https://store.kakao.com/*",
+    "https://m.store.kakao.com/*",
+    "https://gift.kakao.com/*",
+    "https://search.shopping.naver.com/*",
+    "https://www.11st.co.kr/*",
+    "https://m.11st.co.kr/*",
+    "https://item.gmarket.co.kr/*",
+    "https://mitem.gmarket.co.kr/*",
+    "https://itempage3.auction.co.kr/*",
+    "https://mitem.auction.co.kr/*",
+    "https://www.gsshop.com/*",
+    "https://with.gsshop.com/*",
     "https://ssbon-food.github.io/*"
   ],
   "background": {
