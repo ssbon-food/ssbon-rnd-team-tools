@@ -52,6 +52,8 @@ window.__ssbonExtract = async (opts) => {
   };
   // 후보를 차례로 시험해 첫 페이지가 정상으로 오는 것을 써요
   let callPage = null, first = null, weak = null;
+  // 리뷰 목록 요청 주소 — 옵션을 묶은 '그룹 상품'은 .../reviews/group-products/query-pages 로 와요 (…/count, 사진·영상 목록은 제외)
+  const isListUrl = (u) => /\/reviews\/(?:group-products\/)?query-pages(?:\?|$)/.test(String(u || '')) && !/photo|video|gallery/i.test(String(u || ''));
   const LIST_PATHS = isBrandStore ? ['/n/v1/contents/reviews/query-pages', '/i/v1/contents/reviews/query-pages'] : ['/i/v1/contents/reviews/query-pages', '/n/v1/contents/reviews/query-pages'];
   // '리뷰 전체보기'와 같은 형식의 목록 요청 후보 만들기
   const listCands = (mNo, pNo) => LIST_PATHS.map((b) => ({ url: location.origin + b, payload: { checkoutMerchantNo: Number(mNo), originProductNo: Number(pNo), page: 1, pageSize: 20, reviewSearchSortType: 'REVIEW_RANKING' }, headers: null }));
@@ -114,7 +116,7 @@ window.__ssbonExtract = async (opts) => {
     if (!window.__nvHooked) {
       window.__nvHooked = true;
       const hit = (u, b, hd) => {
-        if (u && u.includes('query-pages') && b) {
+        if (u && /query-pages(?:\?|$)/.test(u) && b) {
           try {
             const p = JSON.parse(b);
             if (p.originProductNos || p.originProductNo) { const c = { url: u, payload: p, headers: hd || null }; window.__nvCap = c; (window.__nvCaps = window.__nvCaps || []).push(c); }
@@ -161,7 +163,7 @@ window.__ssbonExtract = async (opts) => {
       if (caps.length > tested) {
         // 목록용 요청(.../reviews/query-pages)을 먼저 시험
         const fresh = caps.slice(tested); tested = caps.length;
-        fresh.sort((a, b) => (/\/reviews\/query-pages(\?|$)/.test(b.url) ? 1 : 0) - (/\/reviews\/query-pages(\?|$)/.test(a.url) ? 1 : 0));
+        fresh.sort((a, b) => (isListUrl(b.url) ? 1 : 0) - (isListUrl(a.url) ? 1 : 0));
         const conv = [];
         for (const c of fresh) {
           const p = c.payload || {};
@@ -209,7 +211,7 @@ window.__ssbonExtract = async (opts) => {
         const p = of2.apply(this, a);
         try {
           const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
-          if (u.includes('/reviews/query-pages') && !/photo|video/i.test(u)) {
+          if (isListUrl(u)) {
             const hdrs = {};
             const take = (H) => { try { if (!H) return; if (typeof H.forEach === 'function') H.forEach((v, k) => { hdrs[k] = v; }); else Object.assign(hdrs, H); } catch (e) {} };
             if (a[0] && typeof a[0] === 'object' && a[0].headers) take(a[0].headers);
@@ -231,7 +233,7 @@ window.__ssbonExtract = async (opts) => {
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) { try { (this._h2 = this._h2 || {})[k] = v; } catch (e) {} return oh2.apply(this, arguments); };
       XMLHttpRequest.prototype.send = function (b) {
         try {
-          if (String(this._u2 || '').includes('/reviews/query-pages') && !/photo|video/i.test(String(this._u2)) && b) {
+          if (isListUrl(this._u2) && b) {
             const pl = JSON.parse(b), x = this;
             if ((pl.originProductNo || pl.originProductNos) && !/photo|video/i.test(String(x._u2))) keepReq({ url: String(x._u2), payload: pl, headers: x._h2 || {} });
             x.addEventListener('load', () => { try { window.__nvOnResp && window.__nvOnResp(pl, JSON.parse(x.responseText)); } catch (e) {} });
