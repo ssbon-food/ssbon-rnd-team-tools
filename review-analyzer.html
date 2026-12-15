@@ -1050,9 +1050,9 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
   // 저장 / 공유
   const summaryObj=R=>({r5:1,pos:R.agg.pos,neg:R.agg.neg,analyzedN:R.analyzedN,set_name:R.set_name,chanStats:R.chanStats,optStats:R.optStats,ratingAvg:R.ratingAvg,ratingN:R.ratingN,chanRating:R.chanRating,dateFrom:R.dateFrom,dateTo:R.dateTo,chanBreak:R.chanBreak,termsMap:R.termsMap,insights:R.insights||null,sentSplit:R.sentSplit||null,trend:R.trend||null});
   function defaultTitle(){return lastResult.product_name||'보고서';}
-  async function saveAnalysis(title){
+  async function saveAnalysis(title,named){
     const posN=lastResult.agg.pos.reduce((s,x)=>s+x.count,0),negN=lastResult.agg.neg.reduce((s,x)=>s+x.count,0);
-    const {data:ins,error}=await sb.from('review_analyses').insert({user_id:me.id,title,product_id:lastResult.product_id,product_name:lastResult.product_name,channel:lastResult.channel,review_count:lastResult.review_count,pos_count:posN,neg_count:negN,summary:summaryObj(lastResult),model:API.model,raw_text:($('ta-reviews').value||null)}).select('id').single();
+    const {data:ins,error}=await sb.from('review_analyses').insert({user_id:me.id,title,product_id:lastResult.product_id,product_name:lastResult.product_name,channel:lastResult.channel,review_count:lastResult.review_count,pos_count:posN,neg_count:negN,summary:Object.assign(summaryObj(lastResult),{named:!!named}),model:API.model,raw_text:($('ta-reviews').value||null)}).select('id').single();
     if(error)throw error;
     const mc=n=>{const m=(lastResult.rowMeta||{})[n]||{};return{channel:m.channel||null,rating:(m.rating!=null?m.rating:null),review_date:m.date||null,purchase_option:m.option||null};};
     const insItems=async rows=>{if(!rows.length)return;let{error:e1}=await sb.from('review_analysis_items').insert(rows);if(e1&&/review_date|purchase_option|column/i.test(e1.message||'')){const slim=rows.map(({review_date,purchase_option,...r})=>r);({error:e1}=await sb.from('review_analysis_items').insert(slim));}if(e1)throw e1;};
@@ -1063,8 +1063,8 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
     return ins;
   }
   $('btn-save').addEventListener('click',async()=>{
-    if(!lastResult)return;const title=prompt('저장 제목',defaultTitle());if(!title)return;
-    try{await saveAnalysis(title);flash('✓ 내 보관함에 저장됨');}catch(e){alert('저장 실패: '+(e.message||e));}
+    if(!lastResult)return;const nm=prompt('보고서 이름 (선택 · 비워 두면 저장일 · 채널 · 키워드 사전으로 표시돼요)','');if(nm===null)return;
+    try{await saveAnalysis(nm.trim()||defaultTitle(),!!nm.trim());flash('✓ 내 보관함에 저장됨');}catch(e){alert('저장 실패: '+(e.message||e));}
   });
   $('btn-share').addEventListener('click',async()=>{
     if(!lastResult)return;const title=lastSavedTitle||defaultTitle();
@@ -1252,10 +1252,10 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
   async function monSaveCopy(){
     const R=lastResult;if(!R||!MON||!MON.report){flash('저장할 보고서가 없어요');return;}
     const d=new Date(),dt=d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');
-    const title=prompt('보관함에 저장할 이름 (예: 2026년 4분기 보고)',MON.name+' · '+dt+' 기준');if(!title)return;
+    const nm=prompt('보고서 이름 (선택 · 비워 두면 저장일 · 채널 · 키워드 사전으로 표시돼요)','');if(nm===null)return;const title=nm.trim()||MON.name;
     const btn=$('mon-save');if(btn)btn.disabled=true;flash('저장 중...');
     try{const posN=R.agg.pos.reduce((a,x)=>a+x.count,0),negN=R.agg.neg.reduce((a,x)=>a+x.count,0);
-      const{data:ins,error}=await sb.from('review_analyses').insert({user_id:me.id,title:title.trim(),product_id:MON.pid,product_name:MON.name,channel:MON.report.channel||R.channel,review_count:R.review_count,pos_count:posN,neg_count:negN,summary:summaryObj(R),model:MON.report.model||API.model}).select('id').single();
+      const{data:ins,error}=await sb.from('review_analyses').insert({user_id:me.id,title:title.trim(),product_id:MON.pid,product_name:MON.name,channel:MON.report.channel||R.channel,review_count:R.review_count,pos_count:posN,neg_count:negN,summary:Object.assign(summaryObj(R),{named:!!nm.trim()}),model:MON.report.model||API.model}).select('id').single();
       if(error)throw error;
       const mc=n=>{const m=(R.rowMeta||{})[n]||{};return{channel:m.channel||null,rating:(m.rating!=null?m.rating:null),review_date:m.date||null,purchase_option:m.option||null};};
       const rows=R.items.map(it=>Object.assign({analysis_id:ins.id,row_no:it.row_no,polarity:it.polarity,keyword:it.keyword,review_text:rowText[it.row_no]||null},mc(it.row_no)))
@@ -1317,7 +1317,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.46.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.46.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
