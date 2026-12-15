@@ -111,7 +111,7 @@
   async function latestDates(list){const m={};await Promise.all(list.map(async s=>{try{const{data}=await sb.from('review_records').select('review_date').eq('source_id',s.id).order('review_date',{ascending:false}).limit(1);m[s.id]=data&&data[0]?data[0].review_date:'';}catch(_){}}));return m;}
   // ── 품목(review_products) 단위로 판매페이지(채널)를 묶어서 보여줘요 ──
   // OWN_OK: review_products.is_own 칸이 있는지 (db/review_own.sql 실행 여부)
-  let GRP_OK=true,SRC=[],PRODS=[],SETS=[],LD={},GROUPS=[],MONR={},OWN_OK=true,PROJS=[],PROJ_OK=true,MONFULL={};const selUn=new Set();
+  let GRP_OK=true,ORDER_OK=false,MGS=[],SRC=[],PRODS=[],SETS=[],LD={},GROUPS=[],MONR={},OWN_OK=true,PROJS=[],PROJ_OK=true,MONFULL={};const selUn=new Set();
   const CH_ORDER=['컬리','네이버','쿠팡','카카오톡딜','카카오선물하기'];
   const chRank=c=>{const i=CH_ORDER.indexOf(c);return i<0?99:i;};
   const nf=n=>(n||0).toLocaleString('ko-KR');
@@ -160,7 +160,7 @@
         latest:list.map(s=>normD(LD[s.id])).filter(Boolean).sort().pop()||'',
         lastIngest:list.map(s=>s.last_ingest_at||'').sort().pop()||'',
         setId:(list.find(s=>s.keyword_set_id)||{}).keyword_set_id||''};});
-    if(IS_MON)out.sort((a,b)=>{const x=trendOf(a),y=trendOf(b);return ((y&&y.alert)?1:0)-((x&&x.alert)?1:0)||a.name.localeCompare(b.name,'ko',{numeric:true});});
+    if(IS_MON)out.sort((a,b)=>{const x=(prodOf(a.pid)||{}).mon_sort,y=(prodOf(b.pid)||{}).mon_sort;return (x==null)-(y==null)||(x||0)-(y||0)||a.name.localeCompare(b.name,'ko',{numeric:true});});
     else out.sort((a,b)=>(!a.pid)-(!b.pid)||String(b.lastIngest).localeCompare(String(a.lastIngest)));
     return out;}
   function rowHTML(s,un){
@@ -310,8 +310,8 @@
       `<div class="mc-stats"><span class="st"${tip(tipRow('분석한 리뷰',nf(m.review_count)+'건')+tipRow('별점 있는 리뷰',nf(s.ratingN||0)+'건')+Object.entries(s.chanRating||{}).sort((a,b)=>chRank(a[0])-chRank(b[0])).map(([c,v])=>tipRow(esc(c)+(isKakaoCh(c)?' *':''),'★ '+(+v).toFixed(2))).join('')+(g.list.some(x=>isKakaoCh(x.channel))?`<div class="tc-f">* ${KAKAO_TT}</div>`:''))}><b>★ ${s.ratingAvg!=null?(+s.ratingAvg).toFixed(2):'-'}</b></span>${sp?`<span class="st pos"${tip(tipRow('긍정만',nf(sp.pos)+'건')+tipRow('긍정+부정 함께',nf(sp.mix)+'건')+tipRow('분석한 리뷰',nf(tot)+'건')+'<div class="tc-f">긍정 언급 = 긍정 키워드가 하나라도 있는 리뷰</div>')}>긍정 <b>${pct(sp.pos+sp.mix,tot)}%</b></span><span class="st neg"${tip(tipRow('부정만',nf(sp.neg)+'건')+tipRow('긍정+부정 함께',nf(sp.mix)+'건')+tipRow('분석한 리뷰',nf(tot)+'건')+'<div class="tc-f">부정 언급 = 부정 키워드가 하나라도 있는 리뷰</div>')}>부정 <b>${pct(sp.neg+sp.mix,tot)}%</b></span>`:''}${t?`<span class="st${t.alert?' up':''}"${tip(tipRow('최근 30일 부정 언급',pctS(t.rr)+' ('+nf(t.R.neg)+'/'+nf(t.R.n)+'건)')+tipRow('이전 3개월',pctS(t.pr)+' ('+nf(t.P.neg)+'/'+nf(t.P.n)+'건)')+`<div class="tc-f">${esc((t.asOf||'').slice(5).replace('-','/'))} 기준 · 보고서를 열거나 업데이트하면 새로 계산해요</div>`)}>30일 부정 <b>${pctS(t.rr)}</b> ${t.rr>t.pr+0.005?'<i class="ar up">▲</i>':t.rr<t.pr-0.005?'<i class="ar dn">▼</i>':''}</span>`:''}</div>
       <div class="mc-kw"><span class="kl pos">긍정</span><div class="kws">${kwChips(g,'pos')}</div></div>
       <div class="mc-kw"><span class="kl neg">부정</span><div class="kws">${kwChips(g,'neg')}</div></div>`;
-    return `<div class="mc${t&&t.alert?' warn':''}" data-name="${esc(g.name.toLowerCase())}">
-      <div class="mc-head"><div class="mc-name"><span${nameTip}>${esc(g.name)}</span>${badges}</div>
+    return `<div class="mc${t&&t.alert?' warn':''}" data-pid="${esc(g.pid)}" data-name="${esc(g.name.toLowerCase())}">
+      <div class="mc-head">${DND?`<span class="dh" draggable="true" data-dc="${esc(g.pid)}" title="끌어서 순서 바꾸기 · 다른 그룹으로 옮기기">⠿</span>`:''}<div class="mc-name"><span${nameTip}>${esc(g.name)}</span>${badges}</div>
         <div class="mc-btns"><button class="btn btn-sm btn-primary" data-mupd="${gi}" ${g.list.length?'':'disabled data-off="1"'}${tip(nF?'판매페이지 '+nF+'곳에서 새 리뷰를 가져온 뒤,<br>보고서에 새 리뷰만 더해요':'보고서에 새 리뷰만 더해요')}>수집 + 업데이트</button>${m?`<a class="btn btn-sm" href="review-analyzer.html?monitor=${esc(g.pid)}">보고서 보기</a>`:''}<button class="btn btn-sm btn-ico" data-gset="${gi}" title="설정">⚙</button></div></div>
       <div class="mc-chs">${chs}<button class="ch-chip ch-add" data-chm="${gi}|"${tip('판매페이지 추가 · 관리')}>+</button></div>
       ${stats}</div>`;}
@@ -322,10 +322,13 @@
     $('mf-cnt').innerHTML=[['','전체 '+GROUPS.length],['warn','확인 필요 '+nW],['old','7일+ 미수집 '+nO]].map(([k,l])=>`<button class="ch-f${MF.only===k?' on':''}${k&&(k==='warn'?nW:nO)?' hot':''}" data-mf="${k}">${l}</button>`).join('');
     if(!vis.length)return '<div class="sc-empty">조건에 맞는 품목이 없어요.</div>';
     const by=new Map();vis.forEach(g=>{const k=(prodOf(g.pid)||{}).mon_group||'';if(!by.has(k))by.set(k,[]);by.get(k).push(g);});
-    const keys=[...by.keys()].sort((a,b)=>(!a)-(!b)||a.localeCompare(b,'ko')),many=keys.length>1||keys[0];
-    return keys.map(k=>{const L=by.get(k),w=L.filter(isWarn).length,body=`<div class="mc-grid">${L.map(g=>monCardHTML(g,GROUPS.indexOf(g))).join('')}</div>`;
+    const gi0=k=>{const i=MGS.findIndex(x=>x.name===k);return i<0?1e6:i;};
+    const keys=[...by.keys()].sort((a,b)=>(!a)-(!b)||gi0(a)-gi0(b)||a.localeCompare(b,'ko',{numeric:true})),many=keys.length>1||keys[0];
+    DND=ORDER_OK&&!q&&!MF.only; // 검색 · 보기 필터 중에는 순서 바꾸기 끔
+    return keys.map(k=>{const L=by.get(k),w=L.filter(isWarn).length,body=`<div class="mc-grid" data-gkey="${esc(k)}">${L.map(g=>monCardHTML(g,GROUPS.indexOf(g))).join('')}</div>`;
       if(!many)return body;
-      return `<details class="mg" open><summary><span class="mg-n">${esc(k||'그룹 없음')}</span><span class="hint">${L.length}개</span>${w?`<span class="mb red">⚠ ${w}</span>`:''}</summary>${body}</details>`;}).join('');}
+      const ci=keys.filter(x=>x).indexOf(k),pal=k?GPAL[ci%GPAL.length]:['#8b95a1','#f4f5f7'];
+      return `<details class="mg" open data-gname="${esc(k)}" style="--gc:${pal[0]};--gbg:${pal[1]};"><summary>${DND&&k?`<span class="dh" draggable="true" data-dg="${esc(k)}" title="끌어서 그룹 순서 바꾸기">⠿</span>`:''}<span class="mg-n">${esc(k||'그룹 없음')}</span><span class="hint">${L.length}개</span>${w?`<span class="mb red">⚠ ${w}</span>`:''}</summary>${body}</details>`;}).join('');}
   // 채널 칩을 누르면: 판매페이지 목록(새 리뷰 가져오기 · 설정 · 삭제) + 주소 추가 + 리뷰 보기
   function openChModal(g,ch){
     const gi=GROUPS.indexOf(g),list=ch?g.list.filter(s=>s.channel===ch):g.list;
@@ -354,6 +357,38 @@
       showReviewModal(`${g.name} · ${pol==='neg'?'부정':'긍정'} "${kw}" — 리뷰 ${nf(out.length)}건`,L,rt,terms,meta);
     }catch(e){$('kw-modal-body').innerHTML='<div class="sc-empty">불러오기 실패: '+esc(e.message||e)+'</div>';}}
   async function delSrc(s,before){if(!confirm(`"${srcName(s)}" (${s.channel}) 판매페이지와 리뷰 ${s.review_count}건을 삭제할까요? 되돌릴 수 없어요. (구글 시트·보고서는 그대로)`))return;if(before)before();const{error}=await sb.from('review_sources').delete().eq('id',s.id);if(error){alert('삭제 실패: '+error.message);return;}selUn.delete(s.id);flash('삭제됨');loadAll();}
+  // ── 드래그로 순서 바꾸기: 카드(⠿) — 같은 그룹 안 순서 · 다른 그룹으로 옮기기, 그룹(⠿) — 그룹 순서 ──
+  // 그룹 색 (빨강은 경고용이라 뺐어요): [진한 색, 옅은 바탕]
+  const GPAL=[['#3182f6','#eef5ff'],['#03a66d','#e9f8f1'],['#f08c00','#fff5e6'],['#7c5cf6','#f3effe'],['#0e9fa6','#e6f6f7'],['#5b6bd6','#eef0fc'],['#a0782c','#f7f1e6']];
+  let DND=false,DRAG=null;
+  function bindDnd(b){if(!DND)return;
+    const clear=()=>b.querySelectorAll('.drop-b,.drop-a,.drop-in').forEach(x=>x.classList.remove('drop-b','drop-a','drop-in'));
+    b.querySelectorAll('[data-dc]').forEach(h=>h.addEventListener('dragstart',e=>{const c=h.closest('.mc');DRAG={t:'card',pid:h.dataset.dc};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',h.dataset.dc);e.dataTransfer.setDragImage(c,20,20);}catch(_){}setTimeout(()=>c.classList.add('dragging'),0);}));
+    b.querySelectorAll('[data-dg]').forEach(h=>h.addEventListener('dragstart',e=>{const d=h.closest('details.mg');DRAG={t:'group',name:h.dataset.dg};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',h.dataset.dg);e.dataTransfer.setDragImage(d.querySelector('summary'),10,10);}catch(_){}setTimeout(()=>d.classList.add('dragging'),0);}));
+    if(b.dataset.dnd)return;b.dataset.dnd='1'; // 목록 상자에 거는 이벤트는 한 번만
+    b.addEventListener('dragend',()=>{clear();b.querySelectorAll('.dragging').forEach(x=>x.classList.remove('dragging'));DRAG=null;});
+    // 카드 위치: 2열이면 좌/우 반, 1열이면 위/아래 반
+    const side=(el,e)=>{const r=el.getBoundingClientRect(),grid=el.parentElement,wide=r.width<grid.getBoundingClientRect().width*0.7;return wide?(e.clientX<r.left+r.width/2?'b':'a'):(e.clientY<r.top+r.height/2?'b':'a');};
+    b.addEventListener('dragover',e=>{if(!DRAG)return;
+      if(DRAG.t==='card'){const c=e.target.closest('.mc'),gr=e.target.closest('.mc-grid,details.mg');if(!c&&!gr)return;e.preventDefault();clear();
+        if(c&&c.dataset.pid!==DRAG.pid)c.classList.add(side(c,e)==='b'?'drop-b':'drop-a');else if(!c){const g2=gr.matches('details.mg')?gr:gr.closest('details.mg')||gr;g2.classList.add('drop-in');}}
+      else{const d=e.target.closest('details.mg');if(!d||!d.dataset.gname||d.dataset.gname===DRAG.name)return;e.preventDefault();clear();const r=d.getBoundingClientRect();d.classList.add(e.clientY<r.top+Math.min(r.height/2,40)?'drop-b':'drop-a');}});
+    b.addEventListener('drop',async e=>{if(!DRAG)return;e.preventDefault();const D=DRAG;DRAG=null;
+      if(D.t==='card'){const c=e.target.closest('.mc'),gr=(e.target.closest('details.mg')||{}).querySelector?e.target.closest('details.mg').querySelector('.mc-grid'):e.target.closest('.mc-grid');
+        const grid=c?c.parentElement:gr;if(!grid){clear();return;}const key=grid.dataset.gkey||'';
+        const ids=[...grid.querySelectorAll('.mc')].map(x=>x.dataset.pid).filter(x=>x!==D.pid);
+        let at=ids.length;if(c&&c.dataset.pid!==D.pid){at=ids.indexOf(c.dataset.pid)+(side(c,e)==='a'?1:0);}
+        ids.splice(at,0,D.pid);clear();await saveCardOrder(key,ids,D.pid);}
+      else{const d=e.target.closest('details.mg');const after=d&&e.clientY>=d.getBoundingClientRect().top+Math.min(d.getBoundingClientRect().height/2,40);clear();if(!d||!d.dataset.gname||d.dataset.gname===D.name)return;
+        const names=[...b.querySelectorAll('details.mg')].map(x=>x.dataset.gname).filter(x=>x&&x!==D.name);names.splice(names.indexOf(d.dataset.gname)+(after?1:0),0,D.name);await saveGroupOrder(names);}});}
+  async function saveCardOrder(key,ids,moved){const grp=key||null,mp=prodOf(moved),ch=[];
+    ids.forEach((pid,i)=>{const p=prodOf(pid);if(!p)return;const row={};if(p.mon_sort!==i){row.mon_sort=i;}if(pid===moved&&(p.mon_group||null)!==grp)row.mon_group=grp;if(Object.keys(row).length){Object.assign(p,row);ch.push([pid,row]);}});
+    if(!ch.length)return;GROUPS=groupsOf();renderMon();
+    try{const res=await Promise.all(ch.map(([pid,row])=>sb.from('review_products').update(row).eq('id',pid)));const bad=res.find(x=>x.error);if(bad)throw bad.error;
+      if(mp&&ch.some(([pid,row])=>pid===moved&&'mon_group' in row))flash('✓ "'+mp.name+'"을(를) '+(grp||'그룹 없음')+'(으)로 옮겼어요');}
+    catch(e){alert('순서 저장 실패: '+(e.message||e));loadAll();}}
+  async function saveGroupOrder(names){MGS=names.map((name,i)=>({name,sort:i}));renderMon();
+    const{error}=await sb.from('review_mon_groups').upsert(MGS.map(x=>Object.assign({updated_at:new Date().toISOString()},x)),{onConflict:'name'});if(error){alert('그룹 순서 저장 실패: '+error.message);loadAll();}}
   // 제품 모니터링 그리기 (검색 · 보기 바꿀 때는 이것만 다시)
   function renderMon(){const b=$('src-list');TIP={};b.innerHTML=monitorHTML();
     const on=(root,sel,fn)=>root.querySelectorAll(sel).forEach(x=>x.addEventListener('click',e=>{e.preventDefault();fn(x);}));
@@ -362,12 +397,14 @@
     on(b,'[data-gset]',x=>editGroup(GROUPS[+x.dataset.gset]));
     on(b,'[data-chm]',x=>{const[i,c]=x.dataset.chm.split('|');openChModal(GROUPS[+i],c);});
     on(b,'[data-kwv]',x=>{const v=x.dataset.kwv,i=v.indexOf('|'),j=v.indexOf('|',i+1);openKwReviews(GROUPS[+v.slice(0,i)],v.slice(i+1,j),v.slice(j+1));});
-    if(JOB||BATCH)busy(true);}
+    bindDnd(b);if(JOB||BATCH)busy(true);}
   if($('mf-q'))$('mf-q').addEventListener('input',()=>{MF.q=$('mf-q').value;renderMon();});
   async function loadAll(){
     const b=$('src-list');
-    let r=await Promise.all([sb.from('review_sources').select('*').order('last_ingest_at',{ascending:false,nullsFirst:false}),sb.from('review_products').select('id,name,is_own,project_id,mon_group').order('name'),sb.from('review_keyword_sets').select('id,name').order('updated_at',{ascending:false}),IS_MON?Promise.resolve({data:[]}):sb.from('review_projects').select('*').order('updated_at',{ascending:false})]);
+    let r=await Promise.all([sb.from('review_sources').select('*').order('last_ingest_at',{ascending:false,nullsFirst:false}),sb.from('review_products').select('id,name,is_own,project_id,mon_group,mon_sort').order('name'),sb.from('review_keyword_sets').select('id,name').order('updated_at',{ascending:false}),IS_MON?Promise.resolve({data:[]}):sb.from('review_projects').select('*').order('updated_at',{ascending:false})]);
+    ORDER_OK=!r[1].error;if(r[1].error)r[1]=await sb.from('review_products').select('id,name,is_own,project_id,mon_group').order('name');
     GRP_OK=!r[1].error;if(r[1].error)r[1]=await sb.from('review_products').select('id,name,is_own,project_id').order('name');
+    MGS=[];if(IS_MON&&ORDER_OK){const{data:mg,error:me2}=await sb.from('review_mon_groups').select('name,sort').order('sort');if(me2)ORDER_OK=false;else MGS=mg||[];}
     PROJ_OK=!r[1].error&&!r[3].error;PROJS=PROJ_OK?(r[3].data||[]):[];
     if(r[1].error){r[1]=await sb.from('review_products').select('id,name,is_own').order('name');}
     OWN_OK=!r[1].error;
