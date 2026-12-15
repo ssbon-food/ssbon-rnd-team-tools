@@ -72,7 +72,7 @@ details.add-more{border-top:1px solid var(--line);} details.add-more>summary{cur
 .mp-warn-n{color:#e42939;} .mp-old-n{color:#d9480f;font-weight:600;}
 
 /* 제품 모니터링 v2 — 그룹 · 2열 카드 · 마우스 올리면 뜨는 카드 */
-body[data-page=monitor] .wrap{max-width:1320px;}
+body[data-page=monitor] .wrap,body[data-page=sources] .wrap,body[data-page=library] .wrap{max-width:1320px;}
 .mf-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 4px;}
 .mf-bar input{font-family:inherit;font-size:13px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;min-width:220px;background:#fff;} .mf-bar input:focus{outline:none;border-color:var(--accent);}
 .mf-bar .ch-filter{margin:0;} .ch-f.hot{color:#e42939;}
@@ -145,3 +145,14 @@ summary.dnd-ghost{list-style:none;display:flex;align-items:center;gap:8px;paddin
 
 /* 전체 수를 모를 때: 움직이는 막대 */
 .job.indet .job-bar i{width:35% !important;animation:jobind 1.3s ease-in-out infinite;} @keyframes jobind{0%{transform:translateX(-100%);}100%{transform:translateX(290%);}}
+
+/* 리뷰 수집함 — 조사 구획 */
+details.mg>summary .mg-act{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap;} details.mg>summary .mg-act .btn{padding:6px 10px;font-size:12.5px;text-decoration:none;}
+details.mg>summary:has(.mg-act)::after{margin-left:8px;}
+.mb.blue{color:#1b64da;background:#e8f3ff;}
+details.mg .grp{background:#fff;margin:0;}
+.arc-list{display:flex;flex-direction:column;gap:6px;} .arc-row{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;} .arc-n{font-weight:700;font-size:13.5px;} .arc-row .btn{text-decoration:none;}
+
+.un-bar2{display:flex;justify-content:flex-end;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);}
+
+.kw-c.kw-ro{cursor:default;} .kw-c.kw-ro:hover{border-color:var(--line);background:#fff;}
