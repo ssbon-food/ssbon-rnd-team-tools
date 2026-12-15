@@ -304,7 +304,7 @@
     return L.map((k,i)=>`<button class="kw-c ${pol}" data-kwv="${GROUPS.indexOf(g)}|${pol}|${esc(k.keyword)}" title="${esc(k.keyword)} — 눌러서 리뷰 원문 보기"><i>${i+1}</i><span>${esc(k.keyword)}</span><em>${nf(k.count)}</em></button>`).join('');}
   function monCardHTML(g,gi){const m=MONR[g.pid],s=(m&&m.summary)||{},sp=s.sentSplit,tot=sp?(sp.pos+sp.neg+sp.mix+sp.none):0,t=trendOf(g),dn=daysSince(g.lastIngest),nF=g.list.filter(canFetch).length;
     const scope=m&&(m.scope_from||m.scope_to)?`${m.scope_from||'처음'} ~ ${m.scope_to||'지금'}`:'전체 기간';
-    const nameTip=tip(`<div class="tc-h">${esc(g.name)}</div>${tipRow('리뷰',nf(g.total)+'건')}${tipRow('최근 리뷰',esc(fmtD(g.latest)||'-'))}${tipRow('마지막 수집',g.lastIngest?esc(when(g.lastIngest)):'-')}${m?tipRow('보고서 업데이트',esc(when(m.updated_at||m.created_at)))+tipRow('보고서 범위',esc(scope))+tipRow('분석한 리뷰',nf(m.review_count)+'건'):tipRow('보고서','없음')}${tipRow('키워드 사전',g.setId?esc(sName(g.setId)):'연결 안 됨')}`);
+    const nameTip=tip(`<div class="tc-h">${esc(g.name)}</div>${tipRow('리뷰',nf(g.total)+'건')}${tipRow('최근 리뷰',esc(fmtD(g.latest)||'-'))}${tipRow('마지막 수집',g.lastIngest?esc(when(g.lastIngest)):'-')}${m?tipRow('보고서 업데이트',esc(when(m.updated_at||m.created_at)))+tipRow('보고서 범위',esc(scope))+tipRow('분석한 리뷰',nf(m.review_count)+'건'):tipRow('보고서','없음')}${tipRow('키워드 사전',g.setId?esc(sName(g.setId)):'연결 안 됨')}<div class="tc-f">${m?'눌러서 보고서 보기':'눌러서 보고서 만들기'}</div>`);
     const badges=[t&&t.alert?`<span class="mb red"${tip(`<div class="tc-h">⚠ ${t.up?'부정 언급이 늘었어요':'늘어난 부정 키워드'}</div>${tipRow('최근 30일 부정 언급',pctS(t.rr))}${tipRow('이전 3개월',pctS(t.pr))}${t.kws.map(k=>tipRow(esc(k.k),'+'+Math.round(k.d*100)+'%p · '+nf(k.c)+'건')).join('')}<div class="tc-f">${esc((t.asOf||'').slice(5).replace('-','/'))} 기준 · 최근 30일 리뷰 ${nf(t.R.n)}건</div>`)}>⚠ ${t.up?'부정 증가':'부정 키워드 증가'}</span>`:'',
       isOld(g)?`<span class="mb gray"${tip('7일 넘게 새 리뷰를 가져오지 않았어요.')}>${dn==null?'수집 전':dn+'일째 미수집'}</span>`:''].join('');
     const chs=Object.entries(g.chs).sort((a,b)=>chRank(a[0])-chRank(b[0])).map(([c,n])=>{const ss=g.list.filter(x=>x.channel===c);
@@ -314,8 +314,8 @@
       <div class="mc-kw"><span class="kl pos">긍정</span><div class="kws">${kwChips(g,'pos')}</div></div>
       <div class="mc-kw"><span class="kl neg">부정</span><div class="kws">${kwChips(g,'neg')}</div></div>`;
     return `<div class="mc${t&&t.alert?' warn':''}"${DND?' data-dnd="1"':''} data-pid="${esc(g.pid)}" data-name="${esc(g.name.toLowerCase())}">
-      <div class="mc-head">${DND?`<span class="dh" title="카드를 끌어서 순서 바꾸기 · 다른 그룹으로 옮기기">⠿</span>`:''}<div class="mc-name"><span${nameTip}>${esc(g.name)}</span>${badges}</div>
-        <div class="mc-btns"><button class="btn btn-sm" data-mcol="${gi}" ${nF?'':'disabled data-off="1"'}${tip(nF?'판매페이지 '+nF+'곳에서 새 리뷰만 가져와요 (비용 없음)':'가져올 판매페이지가 없어요')}>수집</button>${updBtnHTML(g,gi)}${m?`<a class="btn btn-sm" href="review-analyzer.html?monitor=${esc(g.pid)}">보고서</a>`:''}<button class="btn btn-sm btn-ico" data-gset="${gi}" title="설정">⚙</button></div></div>
+      <div class="mc-head">${DND?`<span class="dh" title="카드를 끌어서 순서 바꾸기 · 다른 그룹으로 옮기기">⠿</span>`:''}<div class="mc-name"><a class="mc-link" href="review-analyzer.html?monitor=${esc(g.pid)}"${nameTip}>${esc(g.name)}</a>${badges}</div>
+        <div class="mc-btns"><button class="btn btn-sm" data-mcol="${gi}" ${nF?'':'disabled data-off="1"'}${tip(nF?'판매페이지 '+nF+'곳에서 새 리뷰만 가져와요 (비용 없음)':'가져올 판매페이지가 없어요')}>수집</button>${updBtnHTML(g,gi)}<button class="btn btn-sm btn-ico" data-gset="${gi}" title="설정">⚙</button></div></div>
       <div class="mc-chs">${chs}<button class="ch-chip ch-add" data-chm="${gi}|"${tip('판매페이지 추가 · 관리')}>+</button></div>
       ${stats}</div>`;}
   // ── 보고서 업데이트 전에 '새 리뷰 몇 건 · 약 얼마'를 보여 주고 직접 결정 ──
