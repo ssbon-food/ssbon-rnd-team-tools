@@ -94,7 +94,7 @@
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
   <link rel="stylesheet" href="theme.css" />
-<link rel="stylesheet" href="review-collect.css?v=1.43.1" />
+<link rel="stylesheet" href="review-collect.css?v=1.44.0" />
 </head>
 <body class="rv" data-page="monitor">
 <nav class="ssbon-nav">
@@ -141,14 +141,15 @@
 <div id="app" style="display:none;"><div class="wrap">
     <div class="card">
       <div class="page-head"><h2>제품 모니터링</h2><button class="btn btn-primary btn-sm" id="own-open">+ 모니터링 품목 추가</button></div>
-      <div class="mf-bar"><input type="search" id="mf-q" placeholder="품목 검색"><div class="ch-filter" id="mf-cnt"></div></div>
+      <div class="mf-bar"><input type="search" id="mf-q" placeholder="품목 검색"><div class="ch-filter" id="mf-cnt"></div><span style="flex:1"></span><button class="btn btn-sm" id="mf-upd" title="새 리뷰가 있는 품목과 예상 비용을 보고 골라서 업데이트">업데이트 확인</button><button class="btn btn-sm btn-primary" id="mf-all" title="모든 품목의 새 리뷰를 가져온 뒤(비용 없음), 비용을 보고 업데이트할 품목을 골라요">전체 수집 + 업데이트</button></div>
       <div id="src-list"><div class="sc-empty">불러오는 중...</div></div>
       <div class="mf-foot">
         <div class="url-ext" id="u-ext"></div>
         <details class="src-guide"><summary>사용 방법</summary>
           <ol>
             <li>정기적으로 지켜볼 제품을 <b>+ 모니터링 품목 추가</b>로 넣어요. 품목 이름, 그룹(예: 죽, 찜·탕), 컬리·쿠팡·네이버·카카오 판매페이지 주소를 함께 넣을 수 있어요. 리뷰 수집함에 있던 품목 이름을 고르면 리뷰째로 옮겨와요.</li>
-            <li><b>수집 + 업데이트</b>를 누르면 모든 판매페이지에서 새 리뷰를 가져온 뒤, 모니터링 보고서에 <b>새 리뷰만</b> 더해 분석해요. 처음에는 보고서에 넣을 기간을 골라요.</li>
+            <li><b>수집</b>은 판매페이지에서 새 리뷰만 가져와요(비용 없음). <b>업데이트</b> 버튼에는 아직 보고서에 반영되지 않은 새 리뷰 수와 예상 비용이 보이고, 누르면 한 번 더 확인한 뒤 분석해요.</li>
+            <li>위쪽 <b>전체 수집 + 업데이트</b>는 모든 품목의 새 리뷰를 가져온 뒤, 품목별 새 리뷰 수와 예상 비용을 보여 줘요. 업데이트할 품목을 골라 한 번에 진행해요.</li>
             <li>채널(컬리 · 네이버 · 쿠팡)을 누르면 판매페이지를 관리하고 리뷰를 볼 수 있어요. <b>+</b>로 판매페이지를 더 넣어요.</li>
             <li>긍정 · 부정 키워드를 누르면 그 키워드로 분류된 리뷰 원문을 보여줘요. 숫자나 이름에 마우스를 올리면 자세한 내용이 떠요.</li>
             <li><b>⚠ 부정 증가</b>는 최근 30일 부정 언급률이 이전 3개월보다 뚜렷이 오른 품목이에요. 그룹은 품목의 <b>⚙ 설정</b>에서 바꿔요.</li>
@@ -159,9 +160,9 @@
     </div>
 </div></div>
 <div id="flash"></div>
-<script src="review-collect.js?v=1.43.1"></script>
+<script src="review-collect.js?v=1.44.0"></script>
 <script>
-(function(){var BUILD='1.43.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.44.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
