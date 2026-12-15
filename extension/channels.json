@@ -1,0 +1,10 @@
+{
+  "note": "리뷰 수집기가 지원하는 판매페이지. 확장 프로그램이 업무도구 사이트에서 이 파일을 받아 써요(받지 못하면 내장 목록). host·path는 정규식, url의 $h1·$1은 host·path의 괄호 부분.",
+  "channels": [
+    { "key": "kurly", "channel": "컬리", "host": "^(?:www\\.)?kurly\\.com$", "path": "^/goods/(\\d+)", "url": "https://www.kurly.com/goods/$1", "file": "extractors/kurly.js", "wait": 1000 },
+    { "key": "coupang", "channel": "쿠팡", "host": "^(?:www\\.|m\\.)?coupang\\.com$", "path": "^/(?:vp|vm)/products/(\\d+)", "url": "https://www.coupang.com/vp/products/$1", "file": "extractors/coupang.js", "wait": 1000 },
+    { "key": "naver", "channel": "네이버", "host": "^(?:m\\.)?(smartstore|brand)\\.naver\\.com$", "path": "^/([^/]+)/products/(\\d+)", "url": "https://$h1.naver.com/$1/products/$2", "file": "extractors/naver.js", "wait": 2500 },
+    { "key": "kakaotalkdeal", "channel": "카카오톡딜", "host": "^(?:m\\.)?store\\.kakao\\.com$", "path": "^/([^/]+)/products/(\\d+)", "url": "https://store.kakao.com/$1/products/$2", "file": "extractors/kakaotalkdeal.js", "wait": 1500 },
+    { "key": "kakaogift", "channel": "카카오선물하기", "host": "^gift\\.kakao\\.com$", "path": "^/product/(\\d+)", "url": "https://gift.kakao.com/product/$1", "file": "extractors/kakaogift.js", "wait": 1500 }
+  ]
+}

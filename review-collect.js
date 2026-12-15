@@ -51,7 +51,7 @@
   <div class="fl"><label>품목 이름</label><input type="text" id="own-name" maxlength="120" list="own-dl" placeholder="예: 본 뼈없는 갈비찜" autocomplete="off"><datalist id="own-dl"></datalist></div>
   <p class="hint" id="own-hint" style="margin:-4px 0 8px;">리뷰 수집함에 이미 있는 품목 이름을 고르면 리뷰째로 이쪽으로 옮겨와요.</p>
   <div class="fl mt12" id="own-grp-row"><label>그룹 (선택 · 예: 죽, 찜·탕)</label><input type="text" id="own-grp" maxlength="40" list="grp-dl" autocomplete="off"></div>
-  <div class="fl mt12"><label>판매페이지 주소 (한 줄에 하나 · 컬리 · 쿠팡 · 네이버)</label><textarea id="own-urls" style="min-height:96px;" placeholder="https://www.kurly.com/goods/...&#10;https://www.coupang.com/vp/products/...&#10;https://brand.naver.com/.../products/..."></textarea></div>
+  <div class="fl mt12"><label>판매페이지 주소 (한 줄에 하나 · 컬리 · 쿠팡 · 네이버 · 카카오)</label><textarea id="own-urls" style="min-height:96px;" placeholder="https://www.kurly.com/goods/...&#10;https://www.coupang.com/vp/products/...&#10;https://brand.naver.com/.../products/..."></textarea></div>
   <p class="hint">주소는 나중에 품목 카드의 <b>판매페이지</b>에서 더 넣을 수 있어요. 처음에는 리뷰를 <b>전체</b> 가져와요.</p>
   <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:14px;"><button class="btn btn-primary btn-sm" id="own-go">추가하고 리뷰 가져오기</button></div>
   </div></div></div>
@@ -99,7 +99,7 @@
   // ── 품목(review_products) 단위로 판매페이지(채널)를 묶어서 보여줘요 ──
   // OWN_OK: review_products.is_own 칸이 있는지 (db/review_own.sql 실행 여부)
   let GRP_OK=true,SRC=[],PRODS=[],SETS=[],LD={},GROUPS=[],MONR={},OWN_OK=true,PROJS=[],PROJ_OK=true,MONFULL={};const selUn=new Set();
-  const CH_ORDER=['컬리','네이버','쿠팡'];
+  const CH_ORDER=['컬리','네이버','쿠팡','카카오톡딜','카카오선물하기'];
   const chRank=c=>{const i=CH_ORDER.indexOf(c);return i<0?99:i;};
   const nf=n=>(n||0).toLocaleString('ko-KR');
   const normD=d=>{const m=String(d||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):'';};
@@ -170,7 +170,7 @@
         ${(()=>{const m=MONR[g.pid];if(!m)return '';return `<div class="src-sub mon-line">모니터링 보고서 · 분석 <b>${nf(m.review_count)}건</b> · ${esc(when(m.updated_at||m.created_at))} 업데이트</div>`;})()}</div>
       <div class="src-btns">${nFetch>1?`<button class="btn btn-sm" data-gfetch="${gi}" title="이 품목의 판매페이지를 차례로 돌며 새 리뷰만 가져와요">새 리뷰 모두 가져오기</button>`:''}<button class="btn btn-sm" data-gview="${gi}">리뷰 보기</button><button class="btn btn-sm" data-gset="${gi}">설정</button><button class="btn btn-sm" data-gana="${gi}" title="원하는 채널만 골라 일회성 분석">분석하기</button><a class="btn btn-sm" href="review-analyzer.html?monitor=${esc(g.pid)}" title="단기 모니터링 — 새 리뷰만 더해 가는 보고서">모니터링 보고서</a></div></div>
       <div class="grp-rows">${g.list.map(s=>rowHTML(s,false)).join('')}${addUrlRow(gi,!g.list.length)}</div></div>`;}
-  const addUrlRow=(gi,open)=>open?`<div class="src-row mp-add"><input type="url" data-addurl-in="${gi}" placeholder="판매페이지 주소 넣기 (컬리 · 쿠팡 · 네이버)"><button class="btn btn-sm" data-addurl="${gi}">추가하고 리뷰 가져오기</button></div>`:`<details class="add-more"><summary>+ 판매페이지 추가</summary><div class="src-row mp-add"><input type="url" data-addurl-in="${gi}" placeholder="판매페이지 주소 넣기 (컬리 · 쿠팡 · 네이버)"><button class="btn btn-sm" data-addurl="${gi}">추가하고 리뷰 가져오기</button></div></details>`;
+  const addUrlRow=(gi,open)=>open?`<div class="src-row mp-add"><input type="url" data-addurl-in="${gi}" placeholder="판매페이지 주소 넣기 (컬리 · 쿠팡 · 네이버 · 카카오)"><button class="btn btn-sm" data-addurl="${gi}">추가하고 리뷰 가져오기</button></div>`:`<details class="add-more"><summary>+ 판매페이지 추가</summary><div class="src-row mp-add"><input type="url" data-addurl-in="${gi}" placeholder="판매페이지 주소 넣기 (컬리 · 쿠팡 · 네이버 · 카카오)"><button class="btn btn-sm" data-addurl="${gi}">추가하고 리뷰 가져오기</button></div></details>`;
   // ── 리뷰 수집함: 조사 단위로 묶기 ──
   function sourcesHTML(){
     const gi=g=>GROUPS.indexOf(g),inP=id=>GROUPS.filter(g=>g.pid&&(prodOf(g.pid)||{}).project_id===id);
@@ -318,14 +318,14 @@
     const gi=GROUPS.indexOf(g),list=ch?g.list.filter(s=>s.channel===ch):g.list;
     $('chm-title').textContent=g.name+(ch?' · '+ch:' · 판매페이지');
     $('chm-body').innerHTML=`<div class="grp-rows">${list.map(s=>rowHTML(s,false)).join('')||'<div class="sc-empty">아직 판매페이지가 없어요.</div>'}</div>
-      <div class="src-row mp-add"><input type="url" id="chm-url" placeholder="판매페이지 주소 추가 (컬리 · 쿠팡 · 네이버)"><button class="btn btn-sm" id="chm-add">추가하고 리뷰 가져오기</button></div>
+      <div class="src-row mp-add"><input type="url" id="chm-url" placeholder="판매페이지 주소 추가 (컬리 · 쿠팡 · 네이버 · 카카오)"><button class="btn btn-sm" id="chm-add">추가하고 리뷰 가져오기</button></div>
       ${g.list.length?`<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:12px;">${ch&&g.list.length>list.length?`<button class="btn btn-sm" id="chm-all">모든 채널 보기</button>`:''}<button class="btn btn-sm" id="chm-view">${ch?esc(ch)+' ':''}리뷰 보기</button></div>`:''}`;
     $('chm-bg').classList.add('show');
     const B=$('chm-body'),on=(sel,fn)=>B.querySelectorAll(sel).forEach(x=>x.addEventListener('click',()=>fn(x)));
     on('[data-fetch]',x=>{$('chm-bg').classList.remove('show');startJobs([specOf(byId(x.dataset.fetch))]);});
     on('[data-set]',x=>{$('chm-bg').classList.remove('show');editSrc(byId(x.dataset.set));});
     on('[data-del]',x=>delSrc(byId(x.dataset.del),()=>$('chm-bg').classList.remove('show')));
-    const add=()=>{const u=($('chm-url').value||'').trim();if(!u){$('chm-url').focus();flash('판매페이지 주소를 넣어 주세요');return;}if(!SUP_RE.test(u)){flash('컬리 · 쿠팡 · 네이버 상품 페이지 주소만 지원해요');return;}
+    const add=()=>{const u=($('chm-url').value||'').trim();if(!u){$('chm-url').focus();flash('판매페이지 주소를 넣어 주세요');return;}if(!SUP_RE.test(u)){flash('컬리 · 쿠팡 · 네이버 · 카카오 상품 페이지 주소만 지원해요');return;}
       $('chm-bg').classList.remove('show');startJobs([{url:u,sort:'recent',limit:0,label:g.name+' · 리뷰 가져오기',productId:g.pid}]);};
     $('chm-add').onclick=add;$('chm-url').onkeydown=e=>{if(e.key==='Enter')add();};
     if($('chm-view'))$('chm-view').onclick=()=>{$('chm-bg').classList.remove('show');viewGroup(g.list,g.name,ch||'');};
@@ -384,7 +384,7 @@
     on('[data-set]',x=>editSrc(byId(x.dataset.set)));
     on('[data-mupd]',x=>collectAndUpdate(GROUPS[+x.dataset.mupd]));
     on('[data-addurl]',x=>{const g=GROUPS[+x.dataset.addurl],inp=b.querySelector(`[data-addurl-in="${x.dataset.addurl}"]`),u=(inp.value||'').trim();
-      if(!u){inp.focus();flash('판매페이지 주소를 넣어 주세요');return;}if(!SUP_RE.test(u)){flash('컬리 · 쿠팡 · 네이버 상품 페이지 주소만 지원해요');return;}
+      if(!u){inp.focus();flash('판매페이지 주소를 넣어 주세요');return;}if(!SUP_RE.test(u)){flash('컬리 · 쿠팡 · 네이버 · 카카오 상품 페이지 주소만 지원해요');return;}
       startJobs([{url:u,sort:'recent',limit:0,label:g.name+' · 리뷰 가져오기',productId:g.pid}]);});
     b.querySelectorAll('[data-addurl-in]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')b.querySelector(`[data-addurl="${i.dataset.addurlIn}"]`).click();}));
     on('[data-pjset]',x=>editProject(PROJS.find(p=>p.id===x.dataset.pjset)));
@@ -495,7 +495,7 @@
     closer('own-bg','own-close');
     $('own-go').addEventListener('click',async()=>{const name=$('own-name').value.trim();if(!name){$('own-name').focus();flash('품목 이름을 넣어 주세요');return;}
       const urls=[...new Set($('own-urls').value.split(/\s+/).map(x=>x.trim()).filter(Boolean))],bad=urls.filter(u=>!SUP_RE.test(u));
-      if(bad.length){alert('지원하지 않는 주소가 있어요 (컬리 · 쿠팡 · 네이버 상품 페이지만):\n'+bad.join('\n'));return;}
+      if(bad.length){alert('지원하지 않는 주소가 있어요 (컬리 · 쿠팡 · 네이버 · 카카오 상품 페이지만):\n'+bad.join('\n'));return;}
       const ex=PRODS.find(x=>x.name.toLowerCase()===name.toLowerCase());
       if(ex&&ex.is_own&&!urls.length&&!$('own-grp').value.trim()){flash('이미 모니터링 중인 품목이에요');return;}
       if(ex&&!ex.is_own&&!confirm(`리뷰 수집함에 있는 "${ex.name}" 품목을 자사 제품으로 옮길까요? (리뷰는 그대로)`))return;
@@ -506,14 +506,14 @@
       }catch(e){alert('추가 실패: '+(e.message||e));}finally{$('own-go').disabled=false;}});}
   // ===== 판매페이지 주소로 리뷰 가져오기 (리뷰 수집기 확장 프로그램) =====
   let JOB=null,BATCH=null,EXT_LATEST='';
-  const SUP_RE=/^https?:\/\/(?:www\.)?kurly\.com\/goods\/\d+|^https?:\/\/(?:www\.|m\.)?coupang\.com\/(?:vp|vm)\/products\/\d+|^https?:\/\/(?:m\.)?(?:smartstore|brand)\.naver\.com\/[^\/?#]+\/products\/\d+/i;
+  const SUP_RE=/^https?:\/\/(?:www\.)?kurly\.com\/goods\/\d+|^https?:\/\/(?:www\.|m\.)?coupang\.com\/(?:vp|vm)\/products\/\d+|^https?:\/\/(?:m\.)?(?:smartstore|brand)\.naver\.com\/[^\/?#]+\/products\/\d+|^https?:\/\/(?:m\.)?store\.kakao\.com\/[^\/?#]+\/products\/\d+|^https?:\/\/gift\.kakao\.com\/product\/\d+/i;
   function canFetch(s){return !!(s&&s.url&&SUP_RE.test(s.url));}
   const extVer=()=>document.documentElement.dataset.ssbonExt||'';
   const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0);}return 0;};
   function renderExt(){const v=extVer(),e=$('u-ext');if(!e)return;
     if(!v)e.innerHTML='<span class="warn">리뷰 수집기 확장 프로그램이 필요해요</span> · <a data-exthelp>설치 방법</a>';
     else if(EXT_LATEST&&vcmp(v,EXT_LATEST)<0)e.innerHTML='<span class="warn">리뷰 수집기 v'+esc(v)+' → 새 버전 v'+esc(EXT_LATEST)+'</span> · <a data-exthelp="upd">업데이트 방법</a>';
-    else{const au=document.documentElement.dataset.ssbonAuto;e.innerHTML=['<span class="ok">✓ 리뷰 수집기 v'+esc(v)+' 연결됨</span>',au==='1'?'<span class="ok">자동 업데이트 켜짐</span>':au==='0'?'<span class="warn">자동 업데이트 꺼짐</span> · <a data-autohelp>켜는 방법</a>':'','컬리 · 쿠팡 · 네이버'].filter(Boolean).join(' · ');}
+    else{const au=document.documentElement.dataset.ssbonAuto;e.innerHTML=['<span class="ok">✓ 리뷰 수집기 v'+esc(v)+' 연결됨</span>',au==='1'?'<span class="ok">자동 업데이트 켜짐</span>':au==='0'?'<span class="warn">자동 업데이트 꺼짐</span> · <a data-autohelp>켜는 방법</a>':'','컬리 · 쿠팡 · 네이버 · 카카오'].filter(Boolean).join(' · ');}
     e.querySelectorAll('[data-exthelp]').forEach(a=>a.addEventListener('click',()=>openExtHelp(a.dataset.exthelp==='upd')));
     e.querySelectorAll('[data-autohelp]').forEach(a=>a.addEventListener('click',()=>$('auto-bg').classList.add('show')));}
   function openExtHelp(upd){$('ext-title').textContent=upd?'리뷰 수집기 업데이트하기':'리뷰 수집기 설치하기';$('ext-why').style.display=upd?'none':'';$('ext-bg').classList.add('show');}
@@ -525,6 +525,7 @@
   function startJobs(specs,after){
     if(!specs.length)return;
     if(!extVer()){openExtHelp(false);return;}
+    if(specs.some(x=>/kakao\.com/i.test(x.url||''))&&vcmp(extVer(),'1.2.0')<0){openExtHelp(true);flash('카카오 채널은 리뷰 수집기 v1.2.0부터 돼요 — 업데이트해 주세요');return;}
     if(JOB||BATCH){flash('이미 가져오는 중이에요');return;}
     BATCH={items:specs,i:0,res:[],after};busy(true);runNext();}
   const stepTag=()=>BATCH&&BATCH.items.length>1?`(${BATCH.i+1}/${BATCH.items.length}) `:'';
@@ -545,7 +546,7 @@
   if($('u-go')){
     $('u-go').addEventListener('click',()=>{const u=$('u-url').value.trim();
       if(!u){$('u-url').focus();flash('판매페이지 주소를 넣어 주세요');return;}
-      if(!SUP_RE.test(u)){flash('컬리 · 쿠팡 · 네이버 상품 페이지 주소만 지원해요');return;}
+      if(!SUP_RE.test(u)){flash('컬리 · 쿠팡 · 네이버 · 카카오 상품 페이지 주소만 지원해요');return;}
       const pid=$('u-prod').value==='__new'?'':$('u-prod').value;
       startJobs([{url:u,sort:$('u-sort').value,limit:+$('u-limit').value||0,label:(pid?pName(pid)+' · ':'')+'리뷰 가져오기',productId:pid||null}]);});
     $('u-url').addEventListener('keydown',e=>{if(e.key==='Enter')$('u-go').click();});
