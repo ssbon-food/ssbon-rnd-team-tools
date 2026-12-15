@@ -29,4 +29,14 @@
   };
   // 진행률: 목표(개수 제한 또는 전체 리뷰 수)를 알면 실제 비율, 모르면 -1(움직이는 막대) — 페이지 수로 짐작하지 않아요
   U.pct = (n, target) => (target > 0 ? Math.min(99, Math.round((n / target) * 100)) : -1);
+  // 남은 시간: 처음 받은 뒤부터의 속도로 계산 (목표를 알 때만, 3초 지난 뒤부터) → ' · 약 24초 남음'
+  let e0 = 0, n0 = 0;
+  U.eta = (n, den) => {
+    const now = Date.now();
+    if (!e0 || n < n0) { e0 = now; n0 = n; return ''; }
+    const sec = (now - e0) / 1000, rate = (n - n0) / sec;
+    if (!(den > n) || sec < 3 || !(rate > 0)) return '';
+    const e = Math.round((den - n) / rate);
+    return ' · 약 ' + (e >= 60 ? Math.round(e / 60) + '분' : e + '초') + ' 남음';
+  };
 })();

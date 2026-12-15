@@ -81,7 +81,7 @@ window.__ssbonExtract = async (opts) => {
       });
       added++;
     }
-    U.report(i + '페이지 · 누적 ' + all.length.toLocaleString('ko-KR') + '건' + (total ? ' / 전체 ' + total.toLocaleString('ko-KR') + '건' : ''), U.pct(all.length, target || total, i, target > 0 ? maxPage : 300), all.length);
+    U.report(i + '페이지 · 누적 ' + all.length.toLocaleString('ko-KR') + '건' + (total ? ' / 전체 ' + total.toLocaleString('ko-KR') + '건' : '') + ((s) => (s ? ' (' + s.slice(3) + ')' : ''))((U.eta ? U.eta(all.length, Math.min(target || total, 1500)) : '')), U.pct(all.length, target || total, i, target > 0 ? maxPage : 300), all.length);
     if (reachedOld || (target > 0 && all.length >= target)) { ended = true; break; }
     if (added === 0 || (pg && pg.isNext === false)) { ended = true; break; }
     await U.sleep(wait + Math.random() * 200);

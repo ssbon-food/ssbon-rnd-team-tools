@@ -74,7 +74,7 @@ window.__ssbonExtract = async (opts) => {
       if (!rv.length) { stop = true; break; }
       if (take(rv) || d.last === true) { stop = true; break; }
     }
-    U.report(Math.min(maxPage, i + CONC) + (pages ? '/' + pages : '') + '페이지 · 누적 ' + all.length + '건' + (total ? ' / 전체 ' + total.toLocaleString('ko-KR') + '건' : '') + ' (' + size + '개씩 · ' + CONC + '개 동시)', U.pct(all.length, target || total, i + CONC, pages || 50), all.length);
+    U.report(Math.min(maxPage, i + CONC) + (pages ? '/' + pages : '') + '페이지 · 누적 ' + all.length + '건' + (total ? ' / 전체 ' + total.toLocaleString('ko-KR') + '건' : '') + ' (' + size + '개씩 · ' + CONC + '개 동시' + (U.eta ? U.eta(all.length, target || total) : '') + ')', U.pct(all.length, target || total, i + CONC, pages || 50), all.length);
     if (!stop) await U.sleep(80);
   }
   if (warning) warning += (total ? '전체 ' + total.toLocaleString('ko-KR') + '건 중 ' : '') + all.length.toLocaleString('ko-KR') + '건까지 가져왔어요. 잠시 뒤 판매페이지 설정의 [처음부터 다시 가져오기]를 누르면 빠진 리뷰만 더해요.';
