@@ -116,3 +116,5 @@ details.mg .mc-grid{margin-top:0;}
 [data-tt]{position:relative;cursor:help;}
 [data-tt]:hover::after{content:attr(data-tt);position:absolute;left:0;top:100%;margin-top:6px;z-index:50;width:max-content;max-width:260px;white-space:normal;background:#fff;color:#333d4b;border:1px solid #e5e8eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,27,55,.14);padding:8px 10px;font-size:12px;font-weight:500;line-height:1.5;}
 .rv-star small{font-size:10.5px;color:#8b95a1;font-weight:500;}
+
+.btn-del{color:#e42939 !important;} .btn-del:disabled{opacity:.5;}

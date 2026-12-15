@@ -16,7 +16,7 @@
   <div class="fl mt12" id="gs-proj-row"><label>조사</label><select id="gs-proj"></select></div>
   <div class="fl mt12" id="gs-grp-row"><label>그룹 (제품 모니터링에서 묶어 보기 · 예: 죽, 찜·탕)</label><input type="text" id="gs-grp" maxlength="40" list="grp-dl" autocomplete="off"><datalist id="grp-dl"></datalist></div>
   <div class="fl mt12"><label>키워드 사전 (이 품목의 모든 판매페이지에 적용)</label><select id="gs-set"></select></div>
-  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><span style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" id="gs-ungroup">묶음 풀기</button><button class="btn btn-sm" id="gs-move"></button></span><button class="btn btn-primary btn-sm" id="gs-save">저장</button></div>
+  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><span style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" id="gs-ungroup">묶음 풀기</button><button class="btn btn-sm" id="gs-move"></button><button class="btn btn-sm btn-del" id="gs-del">품목 삭제</button></span><button class="btn btn-primary btn-sm" id="gs-save">저장</button></div>
   </div></div></div>
 <div class="modal-bg" id="ana-bg"><div class="modal" style="max-width:520px;"><div class="modal-head"><h3 id="ana-title">분석할 채널</h3><button class="btn btn-sm" id="ana-close">닫기</button></div>
   <div class="modal-body"><div id="ana-list"></div>
@@ -46,6 +46,13 @@
     <p class="hint" id="ext-upd"><b>업데이트할 때:</b> 새 zip을 내려받아 <b>같은 폴더에 덮어써서</b> 압축을 풀고, <code>chrome://extensions</code>의 리뷰 수집기 카드에서 <b>↻(새로고침)</b> 아이콘을 누른 뒤 이 페이지를 새로고침해요.</p>
   </div></div></div>
 <div class="modal-bg" id="chm-bg"><div class="modal" style="max-width:760px;"><div class="modal-head"><h3 id="chm-title">판매페이지</h3><button class="btn btn-sm" id="chm-close">닫기</button></div><div class="modal-body" id="chm-body"></div></div></div>
+<div class="modal-bg" id="pd-bg"><div class="modal" style="max-width:480px;"><div class="modal-head"><h3 id="pd-title">품목 삭제</h3><button class="btn btn-sm" id="pd-close">닫기</button></div>
+  <div class="modal-body"><p id="pd-msg" style="font-size:13.5px;line-height:1.7;margin:0 0 14px;"></p>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    <button class="btn btn-sm" id="pd-keep" style="text-align:left;padding:10px 12px;"><b>품목만 삭제</b><br><span class="hint" id="pd-keep-sub">판매페이지와 리뷰는 남겨서 리뷰 수집함의 '품목 미지정'으로 옮겨요.</span></button>
+    <button class="btn btn-sm btn-del" id="pd-all" style="text-align:left;padding:10px 12px;"><b>리뷰까지 모두 삭제</b><br><span class="hint" id="pd-all-sub"></span></button>
+  </div>
+  <p class="hint mt12">모니터링 보고서도 함께 지워요. 보고서 보관함에 저장해 둔 보고서는 그대로 남아요.</p></div></div></div>
 <div class="modal-bg" id="own-bg"><div class="modal" style="max-width:560px;"><div class="modal-head"><h3>모니터링 품목 추가</h3><button class="btn btn-sm" id="own-close">닫기</button></div>
   <div class="modal-body">
   <div class="fl"><label>품목 이름</label><input type="text" id="own-name" maxlength="120" list="own-dl" placeholder="예: 본 뼈없는 갈비찜" autocomplete="off"><datalist id="own-dl"></datalist></div>
@@ -461,11 +468,29 @@
     $('gs-ungroup').onclick=async()=>{if(!confirm(`"${g.name}" 품목 묶음을 풀까요?\n판매페이지와 리뷰는 그대로 두고 리뷰 수집함의 '품목 미지정'으로 옮겨요.`))return;
       const{error}=await sb.from('review_sources').update({product_id:null}).eq('product_id',g.pid);if(error){alert('실패: '+error.message);return;}
       $('grp-bg').classList.remove('show');flash('묶음을 풀었어요');loadAll();};
+    $('gs-del').onclick=()=>deleteProduct(g);
     mv.onclick=async()=>{const to=!IS_MON;
       if(!confirm(to?`"${g.name}"을(를) 자사 제품으로 옮길까요?\n리뷰와 보고서는 그대로 두고, 앞으로 '제품 모니터링'에서 보여요.`:`"${g.name}"을(를) 리뷰 수집함으로 옮길까요?\n리뷰와 보고서는 그대로 두고, 앞으로 '리뷰 수집함'에서 보여요.`))return;
       const{error}=await sb.from('review_products').update(Object.assign({is_own:to},to&&PROJ_OK?{project_id:null}:{})).eq('id',g.pid);if(error){alert('옮기기 실패: '+error.message);return;}
       $('grp-bg').classList.remove('show');flash(to?'✓ 제품 모니터링으로 옮겼어요':'✓ 리뷰 수집함으로 옮겼어요');loadAll();};}
-  closer('grp-bg','grp-close');closer('pj-bg','pj-close');closer('chm-bg','chm-close');closer('pi-bg','pi-close');closer('pc-bg','pc-close');
+  // 품목 삭제: 품목만 지우고 리뷰는 '품목 미지정'으로 남기거나, 관리자는 리뷰까지 모두 삭제
+  function deleteProduct(g){const n=g.list.length,tot=sum(g.list);
+    $('pd-title').textContent='"'+g.name+'" 품목 삭제';
+    $('pd-msg').innerHTML=n?`판매페이지 <b>${n}곳</b> · 리뷰 <b>${nf(tot)}건</b>이 들어 있어요. 어떻게 지울까요?`:'판매페이지가 없는 품목이에요. 삭제할까요?';
+    $('pd-keep').querySelector('b').textContent=n?'품목만 삭제':'삭제';$('pd-keep-sub').style.display=n?'':'none';
+    const adm=me.role==='admin';$('pd-all').style.display=n?'':'none';$('pd-all').disabled=!adm;
+    $('pd-all-sub').textContent=adm?`판매페이지 ${n}곳과 리뷰 ${nf(tot)}건을 지워요. 되돌릴 수 없어요.`:'관리자만 리뷰를 지울 수 있어요.';
+    $('grp-bg').classList.remove('show');$('pd-bg').classList.add('show');
+    const run=async all=>{
+      if(all&&!confirm(`"${g.name}"의 리뷰 ${nf(tot)}건을 정말 모두 지울까요? 되돌릴 수 없어요.`))return;
+      $('pd-keep').disabled=$('pd-all').disabled=true;
+      try{if(n){const q=sb.from('review_sources');const{error}=all?await q.delete().eq('product_id',g.pid):await q.update({product_id:null}).eq('product_id',g.pid);if(error)throw error;}
+        if(MONR[g.pid]){const{error}=await sb.from('review_analyses').delete().eq('id',MONR[g.pid].id);if(error)throw error;}
+        const{error}=await sb.from('review_products').delete().eq('id',g.pid);if(error)throw error;
+        $('pd-bg').classList.remove('show');flash(all?'품목과 리뷰를 지웠어요':n?"품목을 지웠어요 — 리뷰는 리뷰 수집함의 '품목 미지정'에 있어요":'품목을 지웠어요');loadAll();
+      }catch(e){alert('삭제 실패: '+(e.message||e));}finally{$('pd-keep').disabled=false;$('pd-all').disabled=!adm;}};
+    $('pd-keep').onclick=()=>run(false);$('pd-all').onclick=()=>run(true);}
+  closer('grp-bg','grp-close');closer('pj-bg','pj-close');closer('pd-bg','pd-close');closer('chm-bg','chm-close');closer('pi-bg','pi-close');closer('pc-bg','pc-close');
   // 판매페이지 설정: 표시 이름·주소·품목
   function editSrc(s){$('ss-label').value=s.label||'';$('ss-url').value=s.url||'';
     $('ss-prod').innerHTML=prodOptions(s.product_id||'',$('ss-prod').dataset.none);
