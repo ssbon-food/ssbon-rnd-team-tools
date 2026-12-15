@@ -680,7 +680,7 @@
         if(error)throw error;src=data.source_id;added+=data.added||0;dup+=data.duplicates||0;}
       if(job.productId){const cur=byId(src);if(!cur||cur.product_id!==job.productId)await assignProduct([src],job.productId);}
       if(!job.source&&$('u-url'))$('u-url').value='';
-      finishOne(true,(added?('새 리뷰 '+nf(added)+'건을 저장했어요'+(dup?' · 중복 '+nf(dup)+'건 제외':'')):(d.rows.length?'새 리뷰가 없어요 (모두 이미 저장된 리뷰)':'새 리뷰가 없어요'))+(d.warning?'\n⚠️ '+d.warning:''),added);
+      finishOne(true,(added?('새 리뷰 '+nf(added)+'건을 저장했어요'+(dup?' · 중복 '+nf(dup)+'건 제외':'')):(d.rows.length?'새 리뷰가 없어요 (모두 이미 저장된 리뷰)':'새 리뷰가 없어요'))+(d.warning?'\n'+(/^쿠팡은 최근 1,500개/.test(d.warning)?'ℹ️ ':'⚠️ ')+d.warning:''),added);
     }catch(e){const m=e.message||String(e);finishOne(false,'저장 실패: '+m+(/ssbon_collect_reviews|function/i.test(m)?' (관리자: db/review_collect.sql 실행 필요)':''),0);}}
   window.addEventListener('message',e=>{if(e.source!==window||!e.data||e.data.__ssbonExt!==1)return;const d=e.data;
     if(d.type==='ready'){if(d.auto!=null)document.documentElement.dataset.ssbonAuto=d.auto?'1':'0';renderExt();return;}
