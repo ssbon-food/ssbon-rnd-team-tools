@@ -32,7 +32,7 @@ window.__ssbonExtract = async (opts) => {
   // '전체'는 마지막 페이지까지 (예전에는 50페이지 = 1,500개에서 멈췄어요)
   const maxPage = target > 0 ? Math.ceil(target / pageSize) + 2 : 5000;
   const seen = new Set();
-  let all = [], total = 0, warning = '', wait = 250;
+  let all = [], total = 0, warning = '', wait = 500; // 페이지 사이 0.5~0.7초 (너무 빠르면 쿠팡이 막아요)
   // 한 페이지 받기: 막히면(403·429·5xx·네트워크) 쉬었다가 최대 5번 다시
   const getPage = async (i) => {
     let last = '';
