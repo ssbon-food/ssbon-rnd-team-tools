@@ -315,7 +315,7 @@ window.__ssbonExtract = async (opts) => {
       let conc = 4, running = 0, next = 2, stop = !!r1.j.last, warning = '', pauseUntil = 0, failAt = 0;
       const contiguous = () => { const out = []; for (let k = 1; got.has(k); k++) out.push(...got.get(k)); return out; };
       const doneNow = () => { const it = contiguous(); return (target > 0 && it.length >= target) || (since && it.length && U.ymd(it[it.length - 1].createDate) < since); };
-      const show = () => { const n = contiguous().length; U.report(got.size + '/' + totalPages + '페이지 · 누적 ' + n + '건 (' + size + '개씩 · ' + conc + '개 동시)', Math.round(got.size / totalPages * 100), n); };
+      const show = () => { const n = contiguous().length; U.report(got.size + '/' + totalPages + '페이지 · 누적 ' + n + '건 (' + size + '개씩 · ' + conc + '개 동시' + (U.eta ? U.eta((target > 0 ? n : got.size), (target > 0 ? target : totalPages)) : '') + ')', Math.round(got.size / totalPages * 100), n); };
       show();
       const worker = async () => {
         while (!stop) {
@@ -387,7 +387,7 @@ window.__ssbonExtract = async (opts) => {
       const got = await waitResp(6000, () => P().pages.size > before);
       if (got) {
         stall = 0;
-        U.report(P().pages.size + '페이지 · 누적 ' + count() + '건' + (P().totalPg ? ' / ' + P().totalPg + '페이지' : ''), P().totalPg ? Math.round(P().pages.size / P().totalPg * 100) : null, count());
+        U.report(P().pages.size + '페이지 · 누적 ' + count() + '건' + (P().totalPg ? ' / ' + P().totalPg + '페이지' : '') + ((s) => (s ? ' (' + s.slice(3) + ')' : ''))((U.eta ? U.eta((target > 0 ? count() : P().pages.size), (target > 0 ? target : P().totalPg)) : '')), P().totalPg ? Math.round(P().pages.size / P().totalPg * 100) : null, count());
         await sleep(250 + Math.random() * 300); // 리뷰가 뜨면 바로 다음으로
       } else {
         stall++;
@@ -457,7 +457,7 @@ window.__ssbonExtract = async (opts) => {
       }
       if (!d || !d.contents || !d.contents.length) { if (totalPages && i <= totalPages) stopAt = i; break; }
       push(d.contents);
-      U.report(i + '페이지 · 누적 ' + all.length + '건' + (totalPages ? ' / ' + totalPages + '페이지' : ''), (target > 0 ? U.pct(all.length, target) : tp ? Math.min(99, Math.round(i / tp * 100)) : -1), all.length);
+      U.report(i + '페이지 · 누적 ' + all.length + '건' + (totalPages ? ' / ' + totalPages + '페이지' : '') + ((s) => (s ? ' (' + s.slice(3) + ')' : ''))((U.eta ? U.eta((target > 0 ? all.length : i), (target > 0 ? target : totalPages)) : '')), (target > 0 ? U.pct(all.length, target) : tp ? Math.min(99, Math.round(i / tp * 100)) : -1), all.length);
       if (reachedOld || (target > 0 && all.length >= target) || d.last === true) break;
     }
   }
