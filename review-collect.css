@@ -111,3 +111,8 @@ details.mg .mc-grid{margin-top:0;}
 
 .mc-btns a.btn{text-decoration:none;}
 .mf-bar .ch-filter{border:none;padding:0;}
+
+/* 마우스를 올리면 뜨는 설명(툴팁) — 모달 안 별점 등 */
+[data-tt]{position:relative;cursor:help;}
+[data-tt]:hover::after{content:attr(data-tt);position:absolute;left:0;top:100%;margin-top:6px;z-index:50;width:max-content;max-width:260px;white-space:normal;background:#fff;color:#333d4b;border:1px solid #e5e8eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,27,55,.14);padding:8px 10px;font-size:12px;font-weight:500;line-height:1.5;}
+.rv-star small{font-size:10.5px;color:#8b95a1;font-weight:500;}
