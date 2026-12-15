@@ -93,9 +93,10 @@
     mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px;}
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
-  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="review-collect.css?v=1.45.0" />
+<link rel="stylesheet" href="theme.css" />
 </head>
-<body class="rv">
+<body class="rv" data-page="library">
 <nav class="ssbon-nav">
   <div class="ssbon-nav-inner">
     <a class="ssbon-nav-brand" href="review-monitor.html"><span class="ssbon-nav-dot"></span>연구개발팀 업무도구</a><span id="app-ver" style="font-size:11px;color:#8b95a1;font-weight:600;white-space:nowrap;margin-left:2px;"></span>
@@ -138,16 +139,20 @@
   <button id="gateBtn" style="display:none;margin-top:16px;" class="btn btn-primary">로그아웃</button>
 </div></div>
 <div id="app" style="display:none;"><div class="wrap">
-    <div class="card"><div class="card-title"><span>보고서 보관함</span><div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-sm" id="btn-cmp-new" style="margin-right:6px;">📊 리뷰 비교하기</button><div class="tabs"><button class="tab active" data-tab="mine">내 보고서</button><button class="tab" data-tab="shared">🌐 공유된 보고서</button></div></div></div><div id="list"><div class="sc-empty">불러오는 중...</div></div></div>
+    <div class="card">
+      <div class="page-head"><h2>보고서 보관함</h2><button class="btn btn-primary btn-sm" id="btn-cmp-new" title="저장한 보고서 2~4개를 골라 리뷰를 비교해요">리뷰 비교하기</button></div>
+      <div class="mf-bar"><input type="search" id="lb-q" placeholder="보고서 · 품목 검색"><div class="ch-filter" id="lb-tabs"><button class="ch-f on" data-tab="mine">내 보고서</button><button class="ch-f" data-tab="shared">공유된 보고서</button></div></div>
+      <div id="list"><div class="sc-empty">불러오는 중...</div></div>
+    </div>
     <div class="card" id="result-card" style="display:none;"><div class="card-title"><span>보고서</span><button class="btn btn-sm" id="btn-close-report">✕ 닫기</button></div><div id="report"></div></div>
 </div></div>
 <div class="modal-bg" id="cmpn-bg"><div class="modal" style="max-width:620px;"><div class="modal-head"><h3>리뷰 비교 — 보고서 2~4개 선택</h3><button class="btn btn-sm" id="cmpn-close">닫기</button></div><div class="modal-body"><div id="cmpn-list"><div class="sc-empty">불러오는 중...</div></div>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;"><span class="hint" id="cmpn-cnt">2~4개를 고르세요</span><button class="btn btn-primary btn-sm" id="cmpn-go" disabled>비교하기</button></div></div></div></div>
-<div class="modal-bg" id="ren-bg"><div class="modal" style="max-width:460px;"><div class="modal-head"><h3>이름 수정</h3><button class="btn btn-sm" id="ren-close">닫기</button></div><div class="modal-body">
+<div class="modal-bg" id="ren-bg"><div class="modal" style="max-width:460px;"><div class="modal-head"><h3 id="ren-h">보고서 설정</h3><button class="btn btn-sm" id="ren-close">닫기</button></div><div class="modal-body">
   <div class="fl"><label>보고서 이름</label><input type="text" id="ren-title" maxlength="120"></div>
-  <div class="fl mt12"><label>품목명</label><input type="text" id="ren-prod" maxlength="120"></div>
-  <p class="hint mt8">리뷰 비교에는 보고서 이름이 품목 이름으로 표시돼요. 내가 공유한 사본의 이름도 함께 바뀝니다.</p>
-  <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:14px;"><button class="btn btn-primary btn-sm" id="ren-save">저장</button></div>
+  <div class="fl mt12" id="ren-prod-row"><label>품목명</label><input type="text" id="ren-prod" maxlength="120"></div>
+  <p class="hint mt8" id="ren-hint">리뷰 비교에는 보고서 이름이 품목 이름으로 표시돼요. 내가 공유한 사본의 이름도 함께 바뀌어요.</p>
+  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:14px;"><button class="btn btn-sm btn-del" id="ren-del">보고서 삭제</button><button class="btn btn-primary btn-sm" id="ren-save">저장</button></div>
 </div></div></div>
 <div class="modal-bg" id="kw-bg"><div class="modal"><div class="modal-head"><h3 id="kw-modal-title">리뷰</h3><button class="btn btn-sm" id="kw-close">닫기</button></div><div class="modal-body" id="kw-modal-body"></div></div></div>
 <div id="flash"></div>
@@ -528,31 +533,59 @@
   }
   $('btn-cmp-new').addEventListener('click',openCmpNew);
   $('cmpn-close').addEventListener('click',()=>$('cmpn-bg').classList.remove('show'));$('cmpn-bg').addEventListener('click',e=>{if(e.target.id==='cmpn-bg')$('cmpn-bg').classList.remove('show');});
-  function selectTab(t){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));t==='mine'?renderMine():renderShared();}
-  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
+  // ── 카드형 목록: 품목 모니터링과 같은 모양 (품목별 회색 구획 · 2열 카드 · 자세한 내용은 툴팁) ──
+  let TIP={},tipSeq=0;const tip=h=>{const id='t'+(++tipSeq);TIP[id]=h;return ` data-tip="${id}"`;};
+  const tipRow=(l,v)=>`<div class="tc-r"><span>${l}</span><b>${v}</b></div>`;
+  (function(){const el=document.createElement('div');el.className='tipcard';document.body.appendChild(el);let cur=null;const hide=()=>{el.classList.remove('show');cur=null;};
+    document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){if(cur)hide();return;}if(t===cur)return;const h=TIP[t.dataset.tip];if(!h){hide();return;}
+      cur=t;el.innerHTML=h;el.classList.add('show');const r=t.getBoundingClientRect(),w=el.offsetWidth,hh=el.offsetHeight;let x=Math.min(Math.max(8,r.left),innerWidth-w-8),y=r.bottom+6;if(y+hh>innerHeight-8)y=Math.max(8,r.top-hh-6);el.style.left=x+'px';el.style.top=y+'px';});
+    window.addEventListener('scroll',hide,true);})();
+  const LV={tab:'mine',q:''};
+  const nf=n=>(+n||0).toLocaleString('ko-KR');
+  const pctOf=(a,b)=>b?Math.round(a/b*100):0;
+  // 보고서 카드의 숫자 줄 · 키워드 줄
+  function statsOf(r){const s=r.summary||{},sp=s.sentSplit,tot=sp?sp.pos+sp.neg+sp.mix+sp.none:0;
+    const st=[`<span class="st">리뷰 <b>${nf(r.review_count)}</b></span>`];if(s.ratingAvg!=null)st.push(`<span class="st"><b>★ ${(+s.ratingAvg).toFixed(2)}</b></span>`);
+    if(sp&&tot)st.push(`<span class="st pos">긍정 <b>${pctOf(sp.pos+sp.mix,tot)}%</b></span><span class="st neg">부정 <b>${pctOf(sp.neg+sp.mix,tot)}%</b></span>`);
+    else st.push(`<span class="st pos">긍정 키워드 <b>${nf(r.pos_count)}</b></span><span class="st neg">부정 키워드 <b>${nf(r.neg_count)}</b></span>`);
+    const kw=(L,pol)=>(L||[]).slice(0,3).map((k,i)=>`<span class="kw-c ${pol} kw-ro"><i>${i+1}</i><span>${esc(k.keyword)}</span><em>${nf(k.count)}</em></span>`).join('')||'<span class="hint">없음</span>';
+    const hasKw=(s.pos&&s.pos.length)||(s.neg&&s.neg.length);
+    return `<div class="mc-stats">${st.join('')}</div>`+(hasKw?`<div class="mc-kw"><span class="kl pos">긍정</span><div class="kws">${kw(s.pos,'pos')}</div></div><div class="mc-kw"><span class="kl neg">부정</span><div class="kws">${kw(s.neg,'neg')}</div></div>`:'');}
+  function cardHTML(o){return `<div class="mc" data-q="${esc((o.q||'').toLowerCase())}"><div class="mc-head"><div class="mc-name"><a class="mc-link" href="#" ${o.open}${tip(o.tip+'<div class="tc-f">눌러서 보고서 보기</div>')}>${esc(o.title)}</a>${o.badges||''}</div><div class="mc-btns">${o.btns||''}</div></div>${o.body||''}</div>`;}
+  // 카드들을 구획으로: 비교 보고서 먼저, 그다음 품목별(최근에 저장한 품목 먼저)
+  function sectionsHTML(cards){const q=LV.q.trim().toLowerCase(),L=cards.filter(c=>!q||c.q.toLowerCase().includes(q));
+    if(!L.length)return '<div class="sc-empty">'+(q?'검색에 맞는 보고서가 없어요.':(LV.tab==='mine'?'저장된 보고서가 없어요. 리뷰 분석기나 품목 모니터링에서 보관함에 저장하면 여기에 모여요.':'공유된 보고서가 없어요.'))+'</div>';
+    const by=new Map();L.forEach(c=>{if(!by.has(c.grp))by.set(c.grp,[]);by.get(c.grp).push(c);});
+    const keys=[...by.keys()].sort((a,b)=>(b==='비교 보고서')-(a==='비교 보고서')||String(by.get(b)[0].t).localeCompare(String(by.get(a)[0].t)));
+    return keys.map(k=>`<details class="mg" open><summary><span class="mg-n">${esc(k)}</span><span class="hint">${by.get(k).length}개</span></summary><div class="mc-grid">${by.get(k).map(c=>c.h).join('')}</div></details>`).join('');}
+  function selectTab(t){LV.tab=t;document.querySelectorAll('#lb-tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));t==='mine'?renderMine():renderShared();}
+  document.querySelectorAll('#lb-tabs [data-tab]').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.tab)));
+  let LCACHE=null;$('lb-q').addEventListener('input',()=>{LV.q=$('lb-q').value;if(LCACHE)LCACHE();});
   $('btn-close-report').addEventListener('click',()=>$('result-card').style.display='none');
   async function renderMine(){const b=$('list');b.innerHTML='<div class="sc-empty">불러오는 중...</div>';const{data,error}=await sb.from('review_analyses').select('id,user_id,title,product_id,product_name,channel,review_count,pos_count,neg_count,summary,model,created_at').eq('user_id',me.id).or('kind.is.null,kind.neq.monitor').order('created_at',{ascending:false});if(error){b.innerHTML='<div class="sc-empty">실패</div>';return;}
     let sharedMap={};try{await loadShareCands();}catch(e){}try{const{data:sh}=await sb.from('shared_review_analyses').select('*').eq('shared_by',me.id);(sh||[]).forEach(x=>{const k=x.source_id||('t:'+x.title);(sharedMap[k]=sharedMap[k]||[]).push(x);});}catch(e){}
     const oldOf=r=>sharedMap[r.id]||sharedMap['t:'+r.title]||[],tgtOf=ol=>ol.some(o=>o.shared_with==null)?null:[...new Set(ol.flatMap(o=>o.shared_with||[]))];
-    const repRows=(data||[]).map((r,i)=>{const ol=oldOf(r),sh=ol.length>0;return {t:r.created_at,h:itemRow(cleanTitle(r.title,r),`${subHead(r)} · 긍정 ${r.pos_count}/부정 ${r.neg_count} · ${when(r.created_at)}${sh?' · 🌐 공유: '+shareTargetText(tgtOf(ol)):''}`,`<button class="btn btn-sm" data-open="${i}">보기</button><button class="btn btn-sm" data-share="${i}">공유</button><button class="btn btn-sm" data-ren="${i}">이름 수정</button><button class="btn btn-sm" data-del="${i}">삭제</button>`)};});
     let cmps=[];try{const{data:cd}=await sb.from('review_comparisons').select('*').eq('user_id',me.id).order('updated_at',{ascending:false});cmps=cd||[];}catch(_){}
-    const cmpRows=cmps.map((r,i)=>({t:r.updated_at||r.created_at,h:itemRow('📊 '+r.title,`리뷰 비교 보고서 · 품목 ${(r.refs||[]).length}개${r.base_idx>=0?' · 자사 지정':''}${r.insights?' · ✨ AI 인사이트':''} · ${when(r.updated_at||r.created_at)}${r.is_shared?' · 🌐 공유: '+shareTargetText(r.shared_with==null?null:r.shared_with):''}`,`<button class="btn btn-sm" data-copen="${i}">보기</button><button class="btn btn-sm" data-cshare="${i}">공유</button><button class="btn btn-sm" data-cren="${i}">이름 수정</button><button class="btn btn-sm" data-cdel="${i}">삭제</button>`)}));
-    const all=repRows.concat(cmpRows).sort((x,y)=>String(y.t).localeCompare(String(x.t)));
-    b.innerHTML=all.length?all.map(x=>x.h).join(''):'<div class="sc-empty">저장된 보고서가 없어요. 리뷰 분석기에서 분석하면 보고서가 자동으로 저장됩니다.</div>';
-    bindCmpBtns(b,cmps,renderMine);
-    b.querySelectorAll('[data-open]').forEach(x=>x.addEventListener('click',()=>openSaved(data[+x.dataset.open])));
-    b.querySelectorAll('[data-share]').forEach(x=>x.addEventListener('click',()=>shareReport(data[+x.dataset.share],oldOf(data[+x.dataset.share]))));
-    b.querySelectorAll('[data-unshare]').forEach(x=>x.addEventListener('click',()=>unshareReport(data[+x.dataset.unshare],oldOf(data[+x.dataset.unshare]))));
-    b.querySelectorAll('[data-ren]').forEach(x=>x.addEventListener('click',()=>renameReport(data[+x.dataset.ren])));
-    b.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',async()=>{if(!confirm('이 보고서를 삭제할까요? 다른 사람에게 공유한 사본도 함께 삭제됩니다.'))return;const _id=data[+x.dataset.del].id;try{await sb.from('shared_review_analyses').delete().eq('source_id',_id).eq('shared_by',me.id);}catch(_){}await sb.from('review_analyses').delete().eq('id',_id);flash('삭제됨');renderMine();}));}
-  // 보고서 이름·제품명 수정 (내가 공유한 사본에도 반영)
-  function renameReport(r){$('ren-title').value=r.title||'';$('ren-prod').value=r.product_name||'';$('ren-bg').classList.add('show');setTimeout(()=>$('ren-title').focus(),50);
-    $('ren-save').onclick=async()=>{const t=$('ren-title').value.trim(),p=$('ren-prod').value.trim();if(!t){flash('보고서 이름을 입력하세요');return;}
-      const sm=Object.assign({},r.summary||{});if('product_name' in sm)sm.product_name=p;
-      const{error}=await sb.from('review_analyses').update({title:t,product_name:p,summary:sm}).eq('id',r.id);if(error){alert('수정 실패: '+error.message);return;}
-      try{await sb.from('shared_review_analyses').update({title:t,product_name:p}).eq('source_id',r.id).eq('shared_by',me.id);}catch(_){}
-      $('ren-bg').classList.remove('show');flash('✓ 이름을 수정했어요');renderMine();};}
-  $('ren-close').addEventListener('click',()=>$('ren-bg').classList.remove('show'));$('ren-bg').addEventListener('click',e=>{if(e.target.id==='ren-bg')$('ren-bg').classList.remove('show');});
+    const draw=()=>{TIP={};
+      const cards=(data||[]).map((r,i)=>{const ol=oldOf(r),sh=ol.length>0,t=cleanTitle(r.title,r);
+        return {t:r.created_at,grp:r.product_name||t||'품목 없음',q:[t,r.product_name,r.channel].join(' '),h:cardHTML({title:t,q:'',open:`data-open="${i}"`,
+          tip:tipRow('품목',esc(r.product_name||'-'))+tipRow('채널',esc(r.channel||'-'))+tipRow('저장',esc(when(r.created_at)))+(s=>s.set_name?tipRow('키워드 사전',esc(s.set_name)):'')(r.summary||{})+(sh?tipRow('공유',esc(shareTargetText(tgtOf(ol)))):''),
+          badges:sh?`<span class="mb blue"${tip('공유 대상: '+esc(shareTargetText(tgtOf(ol))))}>🌐 공유 중</span>`:'',
+          btns:`<button class="btn btn-sm" data-share="${i}">공유</button><button class="btn btn-sm btn-ico" data-ren="${i}" title="이름 수정 · 삭제">⚙</button>`,body:statsOf(r)})};});
+      cmps.forEach((r,i)=>cards.push({t:r.updated_at||r.created_at,grp:'비교 보고서',q:r.title,h:cardHTML({title:r.title,open:`data-copen="${i}"`,
+        tip:tipRow('비교한 품목',(r.refs||[]).length+'개')+tipRow('자사 기준',r.base_idx>=0?'지정':'없음')+tipRow('AI 인사이트',r.insights?'있음':'없음')+tipRow('저장',esc(when(r.updated_at||r.created_at)))+(r.is_shared?tipRow('공유',esc(shareTargetText(r.shared_with==null?null:r.shared_with))):''),
+        badges:`<span class="mb gray">품목 ${(r.refs||[]).length}개</span>${r.insights?'<span class="mb blue">✨ 인사이트</span>':''}${r.is_shared?`<span class="mb blue"${tip('공유 대상: '+esc(shareTargetText(r.shared_with==null?null:r.shared_with)))}>🌐 공유 중</span>`:''}`,
+        btns:`<button class="btn btn-sm" data-cshare="${i}">공유</button><button class="btn btn-sm btn-ico" data-cset="${i}" title="이름 수정 · 삭제">⚙</button>`})}));
+      b.innerHTML=sectionsHTML(cards);
+      bindCmpBtns(b,cmps,renderMine);
+      b.querySelectorAll('[data-cset]').forEach(x=>x.addEventListener('click',()=>{const r=cmps[+x.dataset.cset];openRen({title:r.title,h:'비교 보고서 설정',onSave:async t=>{const{error}=await sb.from('review_comparisons').update({title:t}).eq('id',r.id);if(error)throw error;},
+        onDel:async()=>{if(!confirm(`"${r.title}" 리뷰 비교 보고서를 삭제할까요? (원본 보고서는 그대로 남아요${r.is_shared?', 공유도 함께 사라져요':''})`))return false;const{error}=await sb.from('review_comparisons').delete().eq('id',r.id);if(error)throw error;return true;},done:renderMine});}));
+      b.querySelectorAll('[data-open]').forEach(x=>x.addEventListener('click',e=>{e.preventDefault();openSaved(data[+x.dataset.open]);}));
+      b.querySelectorAll('[data-copen]').forEach(x=>x.addEventListener('click',e=>e.preventDefault()));
+      b.querySelectorAll('[data-share]').forEach(x=>x.addEventListener('click',()=>shareReport(data[+x.dataset.share],oldOf(data[+x.dataset.share]))));
+      b.querySelectorAll('[data-unshare]').forEach(x=>x.addEventListener('click',()=>unshareReport(data[+x.dataset.unshare],oldOf(data[+x.dataset.unshare]))));
+      b.querySelectorAll('[data-ren]').forEach(x=>x.addEventListener('click',()=>renameReport(data[+x.dataset.ren])));};
+    LCACHE=draw;draw();}
   async function unshareReport(r,old){
     if(!old.length)return;
     if(!confirm(`"${r.title}" 보고서 공유를 취소할까요?\n받은 사람(${shareTargetText(old.some(o=>o.shared_with==null)?null:[...new Set(old.flatMap(o=>o.shared_with||[]))])})에게 더 이상 보이지 않습니다.\n내 보관함의 원본 보고서는 그대로 남아요.`))return;
@@ -569,9 +602,35 @@
     if(old.length){try{await sb.from('shared_review_analyses').delete().in('id',old.map(o=>o.id));}catch(e){}}
     flash('✓ '+shareTargetText(t.all?null:t.ids)+'에게 공유됐어요');renderMine();
   }
+  // 보고서 설정(이름 수정 · 삭제) 창
+  function openRen(o){$('ren-h').textContent=o.h||'보고서 설정';$('ren-title').value=o.title||'';$('ren-prod-row').style.display=o.prod!=null?'':'none';$('ren-hint').style.display=o.prod!=null?'':'none';if(o.prod!=null)$('ren-prod').value=o.prod||'';
+    $('ren-bg').classList.add('show');setTimeout(()=>$('ren-title').focus(),50);
+    $('ren-save').onclick=async()=>{const t=$('ren-title').value.trim();if(!t){flash('보고서 이름을 입력하세요');return;}try{await o.onSave(t,$('ren-prod').value.trim());$('ren-bg').classList.remove('show');flash('✓ 이름을 수정했어요');o.done();}catch(e){alert('수정 실패: '+(e.message||e));}};
+    $('ren-del').onclick=async()=>{try{if(await o.onDel()){$('ren-bg').classList.remove('show');flash('삭제됨');o.done();}}catch(e){alert('삭제 실패: '+(e.message||e));}};}
+  // 보고서 이름·품목명 수정 (내가 공유한 사본에도 반영) · 삭제
+  function renameReport(r){openRen({title:r.title,prod:r.product_name||'',h:'보고서 설정',
+    onSave:async(t,p)=>{const sm=Object.assign({},r.summary||{});if('product_name' in sm)sm.product_name=p;const{error}=await sb.from('review_analyses').update({title:t,product_name:p,summary:sm}).eq('id',r.id);if(error)throw error;try{await sb.from('shared_review_analyses').update({title:t,product_name:p}).eq('source_id',r.id).eq('shared_by',me.id);}catch(_){}},
+    onDel:async()=>{if(!confirm('이 보고서를 삭제할까요? 다른 사람에게 공유한 사본도 함께 삭제돼요.'))return false;try{await sb.from('shared_review_analyses').delete().eq('source_id',r.id).eq('shared_by',me.id);}catch(_){}const{error}=await sb.from('review_analyses').delete().eq('id',r.id);if(error)throw error;return true;},done:renderMine});}
+  $('ren-close').addEventListener('click',()=>$('ren-bg').classList.remove('show'));$('ren-bg').addEventListener('click',e=>{if(e.target.id==='ren-bg')$('ren-bg').classList.remove('show');});
   async function renderShared(){const b=$('list');b.innerHTML='<div class="sc-empty">불러오는 중...</div>';try{await loadShareCands();}catch(e){}let{data,error}=await sb.from('shared_review_analyses').select('*').order('shared_at',{ascending:false});if(error){b.innerHTML='<div class="sc-empty">실패</div>';return;}let cs=[];try{const{data:cd}=await sb.from('review_comparisons').select('*').eq('is_shared',true).order('updated_at',{ascending:false});cs=cd||[];}catch(_){}
-    const cRows=cs.map((r,i)=>itemRow('📊 '+r.title,`리뷰 비교 보고서 · 품목 ${(r.refs||[]).length}개 · ${r.user_id===me.id?'📤 내가 공유 → '+shareTargetText(r.shared_with==null?null:r.shared_with):'👤 '+(r.owner_name||'')+' 님이 공유'} · ${when(r.updated_at)}`,`<button class="btn btn-sm" data-copen="${i}">보기</button>${r.user_id===me.id?`<button class="btn btn-sm" data-cunshare="${i}">공유 취소</button>`:''}`)).join('');
-    data=data||[];if(!data.length&&!cs.length){b.innerHTML='<div class="sc-empty">공유된 보고서가 없어요.</div>';return;}b.innerHTML=cRows+data.map((r,i)=>{const canDel=canEdit||r.shared_by===me.id;return itemRow(cleanTitle(r.title,r),`${subHead(r)} · 긍정 ${r.pos_count}/부정 ${r.neg_count} · ${r.shared_by===me.id?'📤 내가 공유 → '+shareTargetText(r.shared_with==null?null:r.shared_with):'👤 '+(r.shared_by_name||'')+' 님이 공유'} · ${when(r.shared_at)}`,`<button class="btn btn-sm" data-open="${i}">보기</button>${canDel?`<button class="btn btn-sm" data-del="${i}">${r.shared_by===me.id?'공유 취소':'공유본 삭제'}</button>`:''}`);}).join('');bindCmpBtns(b,cs,renderShared);b.querySelectorAll('[data-open]').forEach(x=>x.addEventListener('click',()=>openSaved(data[+x.dataset.open])));b.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',async()=>{const r0=data[+x.dataset.del],mine=r0.shared_by===me.id;if(!confirm(mine?`"${r0.title}" 공유를 취소할까요?\n받은 사람에게 더 이상 보이지 않습니다. (내 보관함의 원본 보고서는 그대로)`:`"${r0.title}" 공유본을 삭제할까요?\n${r0.shared_by_name||''} 님이 공유한 것으로, 관리 권한으로 삭제합니다.`))return;const{error}=await sb.from('shared_review_analyses').delete().eq('id',r0.id);if(error){alert('실패: '+error.message);return;}flash(mine?'✓ 공유를 취소했어요':'공유본을 삭제했어요');renderShared();}));}
+    data=data||[];
+    const draw=()=>{TIP={};
+      const who=(mine,tgt,name)=>mine?`<span class="mb blue"${tip('공유 대상: '+esc(tgt))}>📤 내가 공유</span>`:`<span class="mb gray">👤 ${esc(name||'')}</span>`;
+      const cards=cs.map((r,i)=>({t:r.updated_at,grp:'비교 보고서',q:r.title+' '+(r.owner_name||''),h:cardHTML({title:r.title,open:`data-copen="${i}"`,
+        tip:tipRow('비교한 품목',(r.refs||[]).length+'개')+tipRow('공유한 사람',esc(r.user_id===me.id?'나':r.owner_name||''))+tipRow('업데이트',esc(when(r.updated_at))),
+        badges:`<span class="mb gray">품목 ${(r.refs||[]).length}개</span>`+who(r.user_id===me.id,shareTargetText(r.shared_with==null?null:r.shared_with),r.owner_name),
+        btns:r.user_id===me.id?`<button class="btn btn-sm" data-cunshare="${i}">공유 취소</button>`:''})}));
+      data.forEach((r,i)=>{const canDel=canEdit||r.shared_by===me.id,t=cleanTitle(r.title,r),mine=r.shared_by===me.id;
+        cards.push({t:r.shared_at,grp:r.product_name||t||'품목 없음',q:[t,r.product_name,r.channel,r.shared_by_name].join(' '),h:cardHTML({title:t,open:`data-open="${i}"`,
+          tip:tipRow('품목',esc(r.product_name||'-'))+tipRow('채널',esc(r.channel||'-'))+tipRow('공유한 사람',esc(mine?'나':r.shared_by_name||''))+tipRow('공유',esc(when(r.shared_at))),
+          badges:who(mine,shareTargetText(r.shared_with==null?null:r.shared_with),r.shared_by_name),
+          btns:canDel?`<button class="btn btn-sm" data-del="${i}">${mine?'공유 취소':'공유본 삭제'}</button>`:'',body:statsOf(r)})});});
+      cards.sort((x,y)=>String(y.t).localeCompare(String(x.t)));
+      b.innerHTML=sectionsHTML(cards);bindCmpBtns(b,cs,renderShared);
+      b.querySelectorAll('[data-copen]').forEach(x=>x.addEventListener('click',e=>e.preventDefault()));
+      b.querySelectorAll('[data-open]').forEach(x=>x.addEventListener('click',e=>{e.preventDefault();openSaved(data[+x.dataset.open]);}));
+      b.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',async()=>{const r0=data[+x.dataset.del],mine=r0.shared_by===me.id;if(!confirm(mine?`"${r0.title}" 공유를 취소할까요?\n받은 사람에게 더 이상 보이지 않아요. (내 보관함의 원본 보고서는 그대로)`:`"${r0.title}" 공유본을 삭제할까요?\n${r0.shared_by_name||''} 님이 공유한 것으로, 관리 권한으로 삭제해요.`))return;const{error}=await sb.from('shared_review_analyses').delete().eq('id',r0.id);if(error){alert('실패: '+error.message);return;}flash(mine?'✓ 공유를 취소했어요':'공유본을 삭제했어요');renderShared();}));};
+    LCACHE=draw;draw();}
   const TRIAL_RE=/체험단|무료\s*제공|무상|협찬/;
   const hasContentText=t=>((t||'').replace(/\s/g,'').length>=4);
   function detectDelim(line){const t=(line.match(/\t/g)||[]).length,c=(line.match(/,/g)||[]).length;return (t>=c&&t>0)?'\t':(c>0?',':null);}
@@ -640,7 +699,7 @@
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.44.9';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.45.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

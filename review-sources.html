@@ -94,7 +94,7 @@
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
   <link rel="stylesheet" href="theme.css" />
-<link rel="stylesheet" href="review-collect.css?v=1.44.9" />
+<link rel="stylesheet" href="review-collect.css?v=1.45.0" />
 </head>
 <body class="rv" data-page="sources">
 <nav class="ssbon-nav">
@@ -139,32 +139,33 @@
   <button id="gateBtn" style="display:none;margin-top:16px;" class="btn btn-primary">로그아웃</button>
 </div></div>
 <div id="app" style="display:none;"><div class="wrap">
-    <div class="card"><div class="page-head"><h2>리뷰 수집함</h2><span class="hint" id="sum-cnt"></span><button class="btn btn-primary btn-sm" id="pj-open">+ 새 조사</button></div>
-      <p class="hint" style="margin:2px 0 12px;">경쟁 품목 · 출시 전 조사 · 1회성 추출 — 조사 단위로 묶어 자사 품목과 비교해요.</p>
-      <div class="url-box">
+    <div class="card">
+      <div class="page-head"><h2>리뷰 수집함</h2><button class="btn btn-primary btn-sm" id="pj-open" title="경쟁 품목 · 출시 전 조사를 묶을 조사를 만들어요">+ 새 조사</button></div>
+      <div class="url-box mt12">
         <div class="url-row"><select id="u-proj" title="조사" style="max-width:200px;font-weight:600;"></select><select id="u-prod" data-none="품목 선택 안 함" title="품목"></select><input type="url" id="u-url" placeholder="판매페이지 주소를 붙여넣으세요 (컬리 · 쿠팡 · 네이버 · 카카오)" autocomplete="off">
           <select id="u-sort" title="정렬"><option value="recent">최신순</option><option value="best">베스트순</option></select>
           <select id="u-limit" title="가져올 개수"><option value="0">전체</option><option value="1000">1,000개</option><option value="500">500개</option><option value="200">200개</option></select>
           <button class="btn btn-primary" id="u-go">리뷰 가져오기</button></div>
-        <div class="url-ext" id="u-ext"></div>
       </div>
-      <details class="src-guide"><summary>사용 방법</summary>
-        <ol>
-          <li><b>+ 새 조사</b>로 조사를 만들고(예: 갈비탕 신제품 경쟁 조사), 비교할 <b>자사 품목</b>과 <b>키워드 사전</b>을 골라요. 조사 카드의 <b>비교 보고서 만들기</b>를 누르면 품목마다 보고서를 만들어 자사 품목과 바로 비교해요. 끝난 조사는 <b>조사 종료</b>로 접어 둬요.</li>
-          <li><b>조사</b>와 <b>품목</b>을 고르고 판매페이지 주소를 넣어 <b>리뷰 가져오기</b>를 누르면, <b>리뷰 수집기</b> 확장 프로그램이 리뷰를 가져와 그 품목에 저장해요. 같은 품목의 컬리·네이버·쿠팡 페이지를 같은 품목으로 가져오면 한 곳에 모여요. (품목이 없으면 <b>+ 새 품목 만들기</b>)</li>
-          <li>품목의 <b>리뷰 보기</b>에서 채널별로 거를 수 있고, <b>분석하기</b>에서 분석할 채널을 골라 분석기로 보낼 수 있어요.</li>
-          <li><b>새 리뷰 모두 가져오기</b>는 품목의 판매페이지를 차례로 돌며 마지막 리뷰 이후 것만 더해요. 같은 리뷰는 한 번만 저장돼요.</li>
-          <li>정기적으로 볼 <b>자사 품목</b>은 <b>품목 모니터링</b>에서 관리해요. 출시한 신제품은 품목 <b>설정 → 자사 품목으로 옮기기</b>를 누르세요.</li>
-          <li>북마클릿으로 모은 리뷰는 <b>품목 미지정</b>에 쌓여요. 체크하고 품목을 골라 <b>품목으로 묶기</b>를 누르세요. (판매페이지 주소는 <b>설정</b>에서 넣을 수 있어요)</li>
-        </ol>
-      </details>
-      <div id="src-list" class="mt12"><div class="sc-empty">불러오는 중...</div></div>
+      <div class="mf-bar"><input type="search" id="mf-q" placeholder="조사 · 품목 검색"></div>
+      <div id="src-list"><div class="sc-empty">불러오는 중...</div></div>
+      <div class="mf-foot">
+        <div class="url-ext" id="u-ext"></div>
+        <details class="src-guide"><summary>사용 방법</summary>
+          <ol>
+            <li>경쟁 품목 · 출시 전 조사 · 1회성 추출을 모으는 곳이에요. 정기적으로 볼 자사 품목은 <b>품목 모니터링</b>에서 관리해요.</li>
+            <li><b>+ 새 조사</b>로 조사를 만들고, 비교할 <b>자사 품목</b>과 <b>키워드 사전</b>을 골라요. 조사의 <b>비교 보고서 만들기</b>를 누르면 품목마다 보고서를 만들어 자사 품목과 비교해요.</li>
+            <li>위 주소 입력칸에서 <b>조사</b>와 <b>품목</b>을 고르고 판매페이지 주소를 넣어 <b>리뷰 가져오기</b>를 누르면 그 품목에 저장돼요. 채널을 누르면 판매페이지 관리 · 리뷰 보기, <b>+</b>로 판매페이지 추가.</li>
+            <li>품목 <b>⚙</b>에서 일회성 분석, 조사 바꾸기, 자사 품목으로 옮기기, 삭제를 할 수 있어요. 끝난 조사는 조사 <b>⚙ → 조사 종료</b>로 맨 아래에 접어 둬요.</li>
+          </ol>
+        </details>
+      </div>
     </div>
 </div></div>
 <div id="flash"></div>
-<script src="review-collect.js?v=1.44.9"></script>
+<script src="review-collect.js?v=1.45.0"></script>
 <script>
-(function(){var BUILD='1.44.9';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.45.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
