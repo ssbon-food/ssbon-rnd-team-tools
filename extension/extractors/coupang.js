@@ -29,21 +29,38 @@ window.__ssbonExtract = async (opts) => {
   const sortBy = opts.sort === 'best' ? 'ORDER_SCORE_ASC' : 'DATE_DESC';
   const since = sortBy === 'DATE_DESC' ? opts.since || '' : '';
   const pageSize = 30;
-  const maxPage = target > 0 ? Math.ceil(target / pageSize) : 50;
+  // '전체'는 마지막 페이지까지 (예전에는 50페이지 = 1,500개에서 멈췄어요)
+  const maxPage = target > 0 ? Math.ceil(target / pageSize) + 2 : 5000;
   const seen = new Set();
-  let all = [];
-  for (let i = 1; i <= maxPage; i++) {
-    let d;
-    try {
-      const r = await fetch('https://www.coupang.com/next-api/review?productId=' + pid + '&page=' + i + '&size=' + pageSize + '&sortBy=' + sortBy + '&ratingSummary=true');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      d = await r.json();
-    } catch (e) {
-      if (!all.length) throw new Error('쿠팡 리뷰를 불러오지 못했어요 (' + e.message + ')');
+  let all = [], total = 0, warning = '', wait = 250;
+  // 한 페이지 받기: 막히면(403·429·5xx·네트워크) 쉬었다가 최대 5번 다시
+  const getPage = async (i) => {
+    let last = '';
+    for (let t = 0; t < 5; t++) {
+      try {
+        const r = await fetch('https://www.coupang.com/next-api/review?productId=' + pid + '&page=' + i + '&size=' + pageSize + '&sortBy=' + sortBy + '&ratingSummary=true', { credentials: 'include' });
+        if (r.ok) return { d: await r.json() };
+        last = 'HTTP ' + r.status;
+        if (![403, 429].includes(r.status) && r.status < 500) return { err: last };
+      } catch (e) { last = e.message || '네트워크 오류'; }
+      wait = Math.min(1500, wait * 2);
+      U.report('쿠팡이 잠시 막았어요 · ' + (t + 1) + '번째 다시 시도 (' + last + ')', undefined, all.length);
+      await U.sleep(2000 * Math.pow(2, t));
+    }
+    return { err: last };
+  };
+  let i = 1, ended = false;
+  for (; i <= maxPage; i++) {
+    const res = await getPage(i);
+    if (!res.d) {
+      if (!all.length) throw new Error('쿠팡 리뷰를 불러오지 못했어요 (' + res.err + ')');
+      warning = i + '페이지에서 쿠팡이 응답하지 않아 멈췄어요 (' + res.err + '). ';
       break;
     }
-    const rv = d && d.rData && d.rData.paging && d.rData.paging.contents;
-    if (!rv || !rv.length) break;
+    const d = res.d, pg = d && d.rData && d.rData.paging;
+    if (!total) total = +((pg && (pg.totalCount || pg.totalElements || pg.total)) || (d.rData && d.rData.ratingSummaryTotal && d.rData.ratingSummaryTotal.ratingCount) || 0) || 0;
+    const rv = pg && pg.contents;
+    if (!rv || !rv.length) { ended = true; break; }
     let added = 0, reachedOld = false;
     for (const it of rv) {
       if (target > 0 && all.length >= target) break;
@@ -64,9 +81,12 @@ window.__ssbonExtract = async (opts) => {
       });
       added++;
     }
-    U.report(i + '페이지 · 누적 ' + all.length + '건', U.pct(all.length, target, i, maxPage), all.length);
-    if (reachedOld || added === 0 || (target > 0 && all.length >= target)) break;
-    await U.sleep(400 + Math.random() * 300);
+    U.report(i + '페이지 · 누적 ' + all.length.toLocaleString('ko-KR') + '건' + (total ? ' / 전체 ' + total.toLocaleString('ko-KR') + '건' : ''), U.pct(all.length, target || total, i, target > 0 ? maxPage : 300), all.length);
+    if (reachedOld || (target > 0 && all.length >= target)) { ended = true; break; }
+    if (added === 0 || (pg && pg.isNext === false)) { ended = true; break; }
+    await U.sleep(wait + Math.random() * 200);
   }
-  return { productName, rows: all };
+  if (!ended && !warning && !(target > 0)) warning = '최대 페이지 수에 닿아 멈췄어요. ';
+  if (warning) warning += (total ? '전체 ' + total.toLocaleString('ko-KR') + '건 중 ' : '') + all.length.toLocaleString('ko-KR') + '건까지 가져왔어요. 잠시 뒤 판매페이지 설정의 [처음부터 다시 가져오기]를 누르면 빠진 리뷰만 더해요.';
+  return { productName, rows: all, warning };
 };
