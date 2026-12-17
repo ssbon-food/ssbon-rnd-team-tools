@@ -96,7 +96,7 @@ details.mg .mc-grid{margin-top:0;}
 .mc-stats{display:flex;gap:6px;flex-wrap:wrap;}
 .mc-stats .st{font-size:12.5px;color:var(--t-g600,#6b7684);background:var(--t-g50,#f9fafb);border:1px solid var(--line);border-radius:8px;padding:4px 9px;cursor:default;font-variant-numeric:tabular-nums;}
 .mc-stats .st b{color:var(--t-g900,#191f28);font-weight:800;} .mc-stats .st.pos b{color:#1b64da;} .mc-stats .st.neg b{color:#e42939;} .mc-stats .st.up{border-color:#ffd6d9;background:#fff0f1;}
-.ar{font-style:normal;font-size:10px;} .ar.up{color:#e42939;} .ar.dn{color:#1b64da;}
+.ar{font-style:normal;font-size:11.5px;font-weight:700;margin-left:2px;} .ar.up{color:#e42939;} .ar.dn{color:#1b64da;}
 .mc-kw{display:flex;gap:8px;align-items:flex-start;}
 .kl{font-size:11.5px;font-weight:800;flex-shrink:0;padding-top:4px;width:26px;} .kl.pos{color:#1b64da;} .kl.neg{color:#e42939;}
 .kws{display:flex;gap:5px;flex-wrap:wrap;min-width:0;}
