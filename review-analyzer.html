@@ -124,10 +124,28 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
 #mon-card .mon-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px;} #mon-card .mon-act a.btn{text-decoration:none;}
   [data-tt]{position:relative;} [data-tt]:hover::after{content:attr(data-tt);position:absolute;left:0;top:100%;margin-top:6px;z-index:50;width:max-content;max-width:260px;white-space:normal;background:#fff;color:#333d4b;border:1px solid #e5e8eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,27,55,.14);padding:8px 10px;font-size:12px;font-weight:500;line-height:1.5;text-align:left;}
   .rv-star small{font-size:10.5px;color:#8b95a1;font-weight:500;}
+/* 품목 모니터링 · 리뷰 수집함에서 이어서 분석할 때: 보고서 화면은 가리고 진행 상황만 보여줘요 */
+html.auto-run body>*:not(#ar-ov):not(#flash){visibility:hidden!important;}
+#ar-ov{display:none;position:fixed;inset:0;z-index:9999;background:#f2f4f6;align-items:center;justify-content:center;}
+html.auto-run #ar-ov{display:flex;}
+#ar-ov .ar-card{width:min(460px,92vw);background:#fff;border-radius:20px;padding:28px 28px 22px;box-shadow:0 8px 30px rgba(0,0,0,.08);}
+#ar-ov h3{margin:0 0 4px;font-size:18px;color:#191f28;} #ar-ov .ar-step{font-size:13px;color:#4e5968;margin-bottom:16px;}
+#ar-ov .ar-name{font-size:15px;font-weight:700;color:#333d4b;margin-bottom:10px;word-break:keep-all;}
+#ar-ov .ar-bar{height:8px;border-radius:4px;background:#e5e8eb;overflow:hidden;} #ar-ov .ar-bar span{display:block;height:100%;width:0;background:#3182f6;transition:width .3s;}
+#ar-ov .ar-bar.indet span{width:30%!important;animation:arind 1.2s ease-in-out infinite;} @keyframes arind{0%{margin-left:-30%}100%{margin-left:100%}}
+#ar-ov .ar-msg{font-size:12.5px;color:#6b7684;margin-top:8px;min-height:18px;}
+#ar-ov .ar-note{font-size:12px;color:#8b95a1;margin-top:16px;line-height:1.5;}
+#ar-ov .ar-btns{display:flex;justify-content:flex-end;gap:6px;margin-top:14px;}
+#ar-ov.err .ar-bar span{background:#f04452;width:100%!important;animation:none;} #ar-ov.err .ar-msg{color:#f04452;}
 </style>
   <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="rv">
+<div id="ar-ov"><div class="ar-card"><h3 id="ar-h">리뷰 분석 중</h3><div class="ar-step" id="ar-step"></div><div class="ar-name" id="ar-name">준비 중...</div>
+  <div class="ar-bar indet" id="ar-bar"><span></span></div><div class="ar-msg" id="ar-msg"></div>
+  <div class="ar-note" id="ar-note">창을 닫거나 다른 페이지로 이동하지 마세요. 끝나면 자동으로 돌아가요.</div>
+  <div class="ar-btns"><button class="btn btn-sm" id="ar-stop">이 품목까지만 하고 멈추기</button><button class="btn btn-sm" id="ar-view" style="display:none;">보고서 보기</button><button class="btn btn-primary btn-sm" id="ar-back" style="display:none;">돌아가기</button></div></div></div>
+<script>(function(){var q=new URLSearchParams(location.search);if(q.get('run')==='1'&&(q.get('queue')||q.get('done')))document.documentElement.classList.add('auto-run');})();</script>
 
 <nav class="ssbon-nav">
   <div class="ssbon-nav-inner">
@@ -1145,17 +1163,23 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
       // 조사의 [비교 보고서 만들기]에서 넘어오면 scope(새 보고서 기간)·queue(다음 품목)·done(끝나면 갈 곳)이 함께 와요
       const qs=new URLSearchParams(location.search);if(qs.get('run')==='1'){const scope=qs.get('scope')||'',queue=(qs.get('queue')||'').split(',').filter(Boolean),done=qs.get('done')||'';
         qs.delete('run');history.replaceState(null,'',location.pathname+'?'+qs.toString());
-        const chain=queue.length||done;if(chain){const c=$('mon-chain');c.style.display='block';c.textContent=(/^review-(monitor|sources)/.test(done)?'분석 중 — ':'비교 보고서 준비 중 — ')+(queue.length?'이 품목 다음에 '+queue.length+'개 품목을 더 분석한 뒤 ':'')+(/^review-monitor/.test(done)?'품목 모니터링으로 돌아가요':/^review-sources/.test(done)?'리뷰 수집함으로 돌아가요':'비교 화면으로 넘어가요')+'. 창을 닫지 마세요.';}
-        const next=()=>{if(queue.length){const q=new URLSearchParams({monitor:queue[0],run:'1'});if(scope)q.set('scope',scope);if(queue.length>1)q.set('queue',queue.slice(1).join(','));if(done)q.set('done',done);location.href='review-analyzer.html?'+q.toString();}else if(done&&/^review-(?:compare\.html\?|monitor\.html|sources\.html)/.test(done))location.href=done;};
-        const stopMsg=m=>{flash(m);if(chain)showErr('비교 보고서 만들기를 멈췄어요 — '+MON.name+': '+m+(queue.length?'\n남은 품목은 리뷰 수집함에서 다시 비교 보고서 만들기를 눌러 주세요.':''));};
+        const chain=queue.length||done;
+        // 이어서 분석하는 동안은 가림막에 진행 상황만 보여줘요 (다른 버튼을 눌러 꼬이지 않게)
+        const AR=chain?arStart({k:+(qs.get('k')||1),n:+(qs.get('n')||(queue.length+1)),name:MON.name,done}):null;
+        if(chain){const c=$('mon-chain');c.style.display='block';c.textContent=(/^review-(monitor|sources)/.test(done)?'분석 중 — ':'비교 보고서 준비 중 — ')+(queue.length?'이 품목 다음에 '+queue.length+'개 품목을 더 분석한 뒤 ':'')+(/^review-monitor/.test(done)?'품목 모니터링으로 돌아가요':/^review-sources/.test(done)?'리뷰 수집함으로 돌아가요':'비교 화면으로 넘어가요')+'. 창을 닫지 마세요.';}
+        const goDone=()=>{if(done&&/^review-(?:compare\.html\?|monitor\.html|sources\.html)/.test(done)){arLeave();location.href=done;}else arEnd();};
+        const next=()=>{if(queue.length&&!(AR&&AR.stop)){const q=new URLSearchParams({monitor:queue[0],run:'1'});if(scope)q.set('scope',scope);if(queue.length>1)q.set('queue',queue.slice(1).join(','));if(done)q.set('done',done);if(AR){q.set('k',AR.k+1);q.set('n',AR.n);}arLeave();location.href='review-analyzer.html?'+q.toString();}else goDone();};
+        if(AR)AR.goDone=goDone;
+        const stopMsg=m=>{flash(m);if(AR)arErr(m,goDone);if(chain)showErr('비교 보고서 만들기를 멈췄어요 — '+MON.name+': '+m+(queue.length?'\n남은 품목은 리뷰 수집함에서 다시 비교 보고서 만들기를 눌러 주세요.':''));};
         if(!(posKw.length+negKw.length))stopMsg('키워드 사전을 먼저 연결해 주세요');
         else if(!MON.report||!MON.items.length){
-          if(!scope)flash('처음 보고서예요 — 넣을 기간을 고르고 보고서 만들기를 눌러 주세요');
-          else{const from=monScopeFrom(scope);if(!MON.all.some(r=>monInScope(r,from,'')))stopMsg('이 기간에 분석할 리뷰가 없어요');else if(await monRun({from,to:'',full:true}))next();}}
+          if(!scope){flash('처음 보고서예요 — 넣을 기간을 고르고 보고서 만들기를 눌러 주세요');if(AR)arErr('아직 보고서가 없는 품목이에요. 보고서 보기에서 기간을 골라 보고서를 먼저 만들어 주세요.',goDone);}
+          else{const from=monScopeFrom(scope);if(!MON.all.some(r=>monInScope(r,from,'')))stopMsg('이 기간에 분석할 리뷰가 없어요');else if(await monRun({from,to:'',full:true}))next();else if(AR)arErr(arWhy(),goDone);}}
         else{const R0=MON.report,fr=MON.all.filter(r=>monInScope(r,R0.scope_from||'',R0.scope_to||'')&&!MON.analyzed.has(r.row_no));
-          if(fr.length){if(await monRun({from:R0.scope_from||'',to:R0.scope_to||'',full:false}))next();}else{flash('분석할 리뷰가 없어요 — 분석 완료');if(chain)setTimeout(next,700);}}
+          if(fr.length){if(await monRun({from:R0.scope_from||'',to:R0.scope_to||'',full:false}))next();else if(AR)arErr(arWhy(),goDone);}else{flash('분석할 리뷰가 없어요 — 분석 완료');if(AR)arSet('분석할 새 리뷰가 없어요',100);if(chain)setTimeout(next,700);}}
         }
-    }catch(e){$('mon-body').innerHTML='<div class="sc-empty">불러오기 실패: '+esc(e.message||String(e))+(/kind|scope_from|column/i.test(e.message||'')?' (관리자: db/review_monitor.sql 실행 필요)':'')+'</div>';}
+    }catch(e){if(document.documentElement.classList.contains('auto-run'))arErr('불러오기 실패: '+(e.message||e),()=>{const d=new URLSearchParams(location.search).get('done');if(d&&/^review-(monitor|sources)\.html/.test(d)){arLeave();location.href=d;}else arEnd();});
+      $('mon-body').innerHTML='<div class="sc-empty">불러오기 실패: '+esc(e.message||String(e))+(/kind|scope_from|column/i.test(e.message||'')?' (관리자: db/review_monitor.sql 실행 필요)':'')+'</div>';}
   }
   // 사전을 고르거나 저장하면 이 품목의 판매페이지에 연결
   async function monOnSet(){if(!MON)return;if(currentSet.id&&MON.sources.some(s=>s.keyword_set_id!==currentSet.id)){const{error}=await sb.from('review_sources').update({keyword_set_id:currentSet.id}).eq('product_id',MON.pid);if(!error)MON.sources.forEach(s=>{s.keyword_set_id=currentSet.id;});}monRender();}
@@ -1203,6 +1227,26 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
         $('mon-scope-x').onclick=()=>{box.style.display='none';};}};
     }
   }
+  // ── 이어서 분석하는 동안의 가림막 ──
+  let ARS=null;
+  const arGuard=e=>{e.preventDefault();e.returnValue='';};
+  function arStart(o){ARS=Object.assign({stop:false},o);
+    $('ar-step').textContent=o.n>1?`${o.k} / ${o.n}번째 품목`:'';$('ar-name').textContent=o.name||'';
+    $('ar-note').textContent='창을 닫거나 다른 페이지로 이동하지 마세요. 끝나면 자동으로 '+(/^review-monitor/.test(o.done)?'품목 모니터링으로':/^review-sources/.test(o.done)?'리뷰 수집함으로':'비교 화면으로')+' 돌아가요.';
+    $('ar-stop').style.display=o.k<o.n?'':'none';
+    $('ar-stop').onclick=()=>{ARS.stop=true;$('ar-stop').disabled=true;$('ar-stop').textContent='이 품목이 끝나면 멈춰요';};
+    window.addEventListener('beforeunload',arGuard);
+    // 분석기의 진행 문구 · 막대를 그대로 옮겨 보여줘요
+    ARS.tm=setInterval(()=>{const pw=$('mon-pw'),t=($('mon-prog')||{}).textContent||'',w=(($('mon-bar')||{}).style||{}).width||'';
+      if(pw&&pw.style.display!=='none'&&t){$('ar-msg').textContent=t;if(w){$('ar-bar').classList.remove('indet');$('ar-bar').firstElementChild.style.width=w;}}},300);
+    return ARS;}
+  function arSet(msg,pct){$('ar-msg').textContent=msg||'';if(pct!=null){$('ar-bar').classList.remove('indet');$('ar-bar').firstElementChild.style.width=pct+'%';}}
+  function arLeave(){window.removeEventListener('beforeunload',arGuard);}
+  function arEnd(){arLeave();if(ARS)clearInterval(ARS.tm);document.documentElement.classList.remove('auto-run');}
+  const arWhy=()=>{const e=$('mon-err');return (e&&e.style.display!=='none'&&e.textContent.replace(/^⚠\s*/,''))||'분석을 마치지 못했어요. 잠시 뒤 다시 시도해 주세요.';};
+  function arErr(m,back){arLeave();if(ARS)clearInterval(ARS.tm);$('ar-ov').classList.add('err');$('ar-h').textContent='분석을 멈췄어요';$('ar-msg').textContent=m;
+    $('ar-note').textContent='남은 품목은 분석하지 않았어요. 돌아가서 [분석 대기]로 다시 분석할 수 있어요.';$('ar-stop').style.display='none';
+    $('ar-view').style.display='';$('ar-view').onclick=arEnd;$('ar-back').style.display='';$('ar-back').onclick=back;}
   async function monRun(o){
     if(!(posKw.length+negKw.length)){flash('키워드 사전을 먼저 준비하세요');return false;}
     if(!(await getApiKey())){flash(noKeyMsg());return false;}
@@ -1317,7 +1361,7 @@ body.mon-mode #card-input, body.mon-mode #card-run, body.mon-mode #btn-save, bod
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.47.6';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.48.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
