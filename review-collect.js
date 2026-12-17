@@ -698,9 +698,9 @@
       keep=specs;skip.length=0;if(blk)try{localStorage.removeItem(CP_KEY);}catch(_){}}
     specs=keep;
     BATCH={skipped:skip,items:specs.slice(),left:specs.map((_,i)=>i),i:0,k:0,res:[],after,cpAt:0};busy(true);runNext();}
-  // 쿠팡은 짧은 시간에 여러 판매페이지를 열면 막아요(HTTP 403) → 쿠팡끼리는 간격을 두고, 그동안 다른 채널을 먼저 가져와요.
+  // 쿠팡은 짧은 시간에 여러 판매페이지를 열면 막아요(HTTP 403) → 쿠팡끼리는 15초 간격을 두고, 그동안 다른 채널을 먼저 가져와요.
   // 쿠팡이 막아서 실패하면 1분 넘게 쉬었다가 맨 끝에서 한 번 더 시도해요.
-  const CP_RE=/coupang\.com/i,CP_GAP=40000,CP_RETRY_GAP=90000,CP_MIN_H=12,CP_BLOCK_H=6,CP_KEY='ssbon_cp_block_until';
+  const CP_RE=/coupang\.com/i,CP_GAP=15000,CP_RETRY_GAP=90000,CP_MIN_H=12,CP_BLOCK_H=6,CP_KEY='ssbon_cp_block_until';
   const cpBlockUntil=()=>{try{return +localStorage.getItem(CP_KEY)||0;}catch(_){return 0;}};
   const hm=t=>{const d=new Date(t);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');};
   const isCp=sp=>CP_RE.test(sp.url||'');
