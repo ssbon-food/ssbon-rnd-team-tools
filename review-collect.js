@@ -688,10 +688,21 @@
     if(!extVer()){openExtHelp(false);return;}
     if(specs.some(x=>/kakao\.com/i.test(x.url||''))&&vcmp(extVer(),'1.2.0')<0){openExtHelp(true);flash('카카오 채널은 리뷰 수집기 v1.2.0부터 돼요 — 업데이트해 주세요');return;}
     if(JOB||BATCH){flash('이미 가져오는 중이에요');return;}
-    BATCH={items:specs.slice(),left:specs.map((_,i)=>i),i:0,k:0,res:[],after,cpAt:0};busy(true);runNext();}
+    // 쿠팡은 자주 가져오면 회사 인터넷 주소째 막혀요 → 12시간 안에 가져온 곳 · 막힌 뒤 쉬는 시간에는 건너뛰어요
+    const now=Date.now(),bu=cpBlockUntil(),skip=[];
+    let keep=specs.filter(sp=>{if(!isCp(sp))return true;if(bu>now){skip.push([sp,'block']);return false;}
+      const so=sp.source&&SRC.find(x=>x.id===sp.source),t=so&&so.last_ingest_at?Date.parse(so.last_ingest_at):0;
+      if(t&&now-t<CP_MIN_H*3600e3){skip.push([sp,'recent',t]);return false;}return true;});
+    if(!keep.length&&skip.length){const blk=skip.some(x=>x[1]==='block'),hrs=Math.max(1,Math.round((now-Math.max(...skip.map(x=>x[2]||0)))/3600e3));
+      if(!confirm(blk?`쿠팡이 막아서 ${hm(bu)}까지 쿠팡 수집을 쉬는 중이에요.\n지금 다시 가져오면 차단이 더 길어질 수 있어요. 그래도 가져올까요?`:`쿠팡은 ${hrs}시간 전에 가져왔어요.\n쿠팡은 짧은 간격으로 다시 가져오면 회사 인터넷 전체가 막힐 수 있어서 하루 한 번만 가져오는 걸 권해요. 그래도 지금 가져올까요?`))return;
+      keep=specs;skip.length=0;if(blk)try{localStorage.removeItem(CP_KEY);}catch(_){}}
+    specs=keep;
+    BATCH={skipped:skip,items:specs.slice(),left:specs.map((_,i)=>i),i:0,k:0,res:[],after,cpAt:0};busy(true);runNext();}
   // 쿠팡은 짧은 시간에 여러 판매페이지를 열면 막아요(HTTP 403) → 쿠팡끼리는 간격을 두고, 그동안 다른 채널을 먼저 가져와요.
   // 쿠팡이 막아서 실패하면 1분 넘게 쉬었다가 맨 끝에서 한 번 더 시도해요.
-  const CP_RE=/coupang\.com/i,CP_GAP=40000,CP_RETRY_GAP=90000;
+  const CP_RE=/coupang\.com/i,CP_GAP=40000,CP_RETRY_GAP=90000,CP_MIN_H=12,CP_BLOCK_H=6,CP_KEY='ssbon_cp_block_until';
+  const cpBlockUntil=()=>{try{return +localStorage.getItem(CP_KEY)||0;}catch(_){return 0;}};
+  const hm=t=>{const d=new Date(t);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');};
   const isCp=sp=>CP_RE.test(sp.url||'');
   const stepTag=()=>BATCH&&BATCH.items.length>1?`(${Math.min(BATCH.k,BATCH.items.length)}/${BATCH.items.length}) `:'';
   function runNext(){
@@ -707,17 +718,23 @@
   function finishOne(ok,msg,added){const sp=BATCH.items[BATCH.i],cp=isCp(sp);
     if(cp){const blocked=!ok&&/HTTP 403|HTTP 429|탭이 닫혀|불러오지 못했어요|응답하지 않아/.test(msg||'');
       BATCH.cpAt=Date.now()+(blocked?CP_RETRY_GAP:CP_GAP);
-      if(blocked&&!sp.retried&&!BATCH.stop){BATCH.items[BATCH.i]=Object.assign({},sp,{retried:true});BATCH.left.push(BATCH.i);JOB=null;setTimeout(runNext,500);return;}}
+      if(blocked&&!sp.retried&&!BATCH.stop){BATCH.items[BATCH.i]=Object.assign({},sp,{retried:true});BATCH.left.push(BATCH.i);JOB=null;setTimeout(runNext,500);return;}
+      // 다시 해도 막히면: 남은 쿠팡은 이번에 건너뛰고, 몇 시간 동안 쿠팡 수집을 쉬어요 (계속 두드리면 차단이 길어져요)
+      if(blocked){const until=Date.now()+CP_BLOCK_H*3600e3;try{localStorage.setItem(CP_KEY,String(until));}catch(_){}BATCH.cpBlocked=until;
+        BATCH.left=BATCH.left.filter(j=>{if(isCp(BATCH.items[j])){BATCH.skipped.push([BATCH.items[j],'block']);return false;}return true;});}}
+    else if(cp&&ok)try{localStorage.removeItem(CP_KEY);}catch(_){}
     BATCH.res.push({ch:JOB.channel||(cp?'쿠팡':''),ok,msg,added:added||0});JOB=null;
     if(BATCH.left.length&&!BATCH.stop){setTimeout(runNext,500);return;}
     finishBatch();}
   function finishBatch(){clearTimeout(BATCH.tm);
+    const sk=BATCH.skipped||[],nR=sk.filter(x=>x[1]==='recent').length,nB=sk.filter(x=>x[1]==='block').length,bu=BATCH.cpBlocked||cpBlockUntil();
+    const skipNote=(nB||BATCH.cpBlocked?`\n쿠팡이 막아서 ${hm(bu)}까지 쿠팡 수집을 쉬어요`+(nB?` (쿠팡 ${nB}곳 건너뜀).`:'.'):'')+(nR?`\n쿠팡 ${nR}곳은 12시간 안에 가져와서 건너뛰었어요 (쿠팡은 하루 한 번).`:'');
     const R=BATCH.res,after=BATCH.stop?null:BATCH.after;BATCH=null;busy(false);loadAll();
-    if(!R.length){jobShow(null,'멈췄어요',null,'fail');return;}
-    if(R.length===1)jobShow(null,R[0].msg,R[0].ok?100:null,R[0].ok?'ok':'fail');
+    if(!R.length){jobShow(null,(skipNote.trim()||'멈췄어요'),null,skipNote?'ok':'fail');return;}
+    if(R.length===1)jobShow(null,R[0].msg+skipNote,R[0].ok?100:null,R[0].ok?'ok':'fail');
     else{const tot=R.reduce((a,r)=>a+r.added,0),bad=R.filter(r=>!r.ok);
       $('job-title').textContent='새 리뷰 '+nf(tot)+'건';
-      jobShow(null,R.map(r=>r.ch+' '+(r.ok?'+'+nf(r.added):'실패')).join(' · ')+(bad.length?'\n'+bad.map(r=>r.ch+': '+r.msg).join('\n'):''),100,bad.length===R.length?'fail':'ok');}
+      jobShow(null,R.map(r=>r.ch+' '+(r.ok?'+'+nf(r.added):'실패')).join(' · ')+(bad.length?'\n'+bad.map(r=>r.ch+': '+r.msg).join('\n'):'')+skipNote,100,bad.length===R.length?'fail':'ok');}
     if(after)after(R);}
   $('job-x').addEventListener('click',()=>{if(JOB){if(BATCH)BATCH.stop=true;window.postMessage({__ssbonPage:1,type:'cancel',reqId:JOB.reqId},location.origin);}else if(BATCH){BATCH.stop=true;runNext();}else $('job').className='job';});
   if($('u-go')){
