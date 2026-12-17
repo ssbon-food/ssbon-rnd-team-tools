@@ -191,6 +191,10 @@ window.__ssbonExtract = async (opts) => {
   // ===== 화면 방식: '리뷰 전체보기' 창을 실제로 스크롤하며 페이지가 받아오는 응답을 모아요 =====
   // (요청을 직접 흉내 내지 않아 네이버가 막지 않아요. 사람이 보는 속도로 천천히 진행)
   const hasAuth = (h) => !!h && Object.keys(h).some((k) => /^x-client-rtk$/i.test(k));
+  // 진단용: 페이지가 보낸 리뷰 관련 요청 주소 (실패했을 때 무엇이 바뀌었는지 알려고)
+  const seenReq = (k, m, u) => { const L = (window.__nvSeen = window.__nvSeen || []); const v = k + ':' + String(m || 'GET').toUpperCase() + ' ' + String(u).replace(location.origin, '').replace(/^https?:\/\//, '').slice(0, 80); if (!L.includes(v) && L.length < 8) L.push(v); };
+  const pageDiag = () => { const t = (document.body && document.body.innerText) || ''; const sig = /(자동입력\s*방지|보안\s*문자|일시적으로\s*(제한|차단)|비정상적인\s*접근|접속이\s*(제한|차단))/.exec(t);
+    return '화면: ' + (document.title || '').slice(0, 30) + (sig ? ' · 차단 문구 "' + sig[0] + '"' : '') + ' · 리뷰 요청: ' + ((window.__nvSeen || []).join(', ') || '없음'); };
   const keepReq = (r) => { const o = window.__nvLastReq; if (!o || hasAuth(r.headers) || !hasAuth(o.headers)) window.__nvLastReq = r; };
   const uiCollect = async () => {
     const bySort = {}; let useSort = sortType, curSort = '';
@@ -211,6 +215,7 @@ window.__ssbonExtract = async (opts) => {
         const p = of2.apply(this, a);
         try {
           const u = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+          if (/review/i.test(u)) seenReq('F', (a[1] && a[1].method) || 'GET', u);
           if (isListUrl(u)) {
             const hdrs = {};
             const take = (H) => { try { if (!H) return; if (typeof H.forEach === 'function') H.forEach((v, k) => { hdrs[k] = v; }); else Object.assign(hdrs, H); } catch (e) {} };
@@ -229,7 +234,7 @@ window.__ssbonExtract = async (opts) => {
       };
       const ox2 = XMLHttpRequest.prototype.open, os2 = XMLHttpRequest.prototype.send;
       const oh2 = XMLHttpRequest.prototype.setRequestHeader;
-      XMLHttpRequest.prototype.open = function (m, u) { this._u2 = u; this._h2 = {}; return ox2.apply(this, arguments); };
+      XMLHttpRequest.prototype.open = function (m, u) { this._u2 = u; this._h2 = {}; try { if (/review/i.test(String(u))) seenReq('X', m, u); } catch (e) {} return ox2.apply(this, arguments); };
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) { try { (this._h2 = this._h2 || {})[k] = v; } catch (e) {} return oh2.apply(this, arguments); };
       XMLHttpRequest.prototype.send = function (b) {
         try {
@@ -408,7 +413,7 @@ window.__ssbonExtract = async (opts) => {
   if (isBrandStore) uiRes = await uiCollect();
   else { uiRes = await uiCollect(); if (!uiRes) await htmlRoute(); if (!uiRes && !callPage) await captureRoute(); } // 직접 요청은 2~3페이지 뒤 막혀서 화면 인증 값 방식을 먼저
   if (!uiRes && !callPage && weak) { callPage = weak.call; first = weak.j; }
-  if (!uiRes && !callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + (diag.length ? ' [' + diag.slice(0, 4).join(' / ') + ']' : ''));
+  if (!uiRes && !callPage) throw new Error('네이버 리뷰를 불러오지 못했어요.' + ' [' + diag.slice(0, 3).concat(pageDiag()).join(' / ') + ']');
 
   const buildNote = (it) => {
     const tags = [];
