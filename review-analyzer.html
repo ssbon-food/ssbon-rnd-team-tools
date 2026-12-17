@@ -137,6 +137,8 @@ html.auto-run #ar-ov{display:flex;}
 #ar-ov .ar-note{font-size:12px;color:#8b95a1;margin-top:16px;line-height:1.5;}
 #ar-ov .ar-btns{display:flex;justify-content:flex-end;gap:6px;margin-top:14px;}
 #ar-ov.err .ar-bar span{background:#f04452;width:100%!important;animation:none;} #ar-ov.err .ar-msg{color:#f04452;}
+.mon-loading{display:flex;align-items:center;justify-content:center;gap:8px;padding:28px 0;color:#4e5968;}
+.mon-loading .spin{width:16px;height:16px;border:2px solid #d1d6db;border-top-color:#3182f6;border-radius:50%;animation:monspin .8s linear infinite;}@keyframes monspin{to{transform:rotate(360deg)}}
 </style>
   <link rel="stylesheet" href="theme.css" />
 </head>
@@ -1116,7 +1118,13 @@ html.auto-run #ar-ov{display:flex;}
   let MON=null;
   const monNorm=d=>{const m=String(d||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):'';};
   const monNf=n=>(n||0).toLocaleString('ko-KR');
-  async function monFetchAll(build){const out=[],P=1000;for(let f=0;;f+=P){const{data,error}=await build().range(f,f+P-1);if(error)throw error;out.push(...(data||[]));if(!data||data.length<P)break;}return out;}
+  // 1,000건씩 4쪽을 동시에 받아요 (리뷰 · 분석 결과가 많은 품목도 빨리 열리게)
+  async function monFetchAll(build,onProg){const P=1000,W=4,out=[];
+    for(let base=0;;base+=W){const rs=await Promise.all([...Array(W)].map((_,k)=>build().range((base+k)*P,(base+k+1)*P-1)));let end=false;
+      for(const{data,error}of rs){if(error)throw error;if(end)break;out.push(...(data||[]));if(!data||data.length<P)end=true;}
+      if(onProg)onProg(out.length);if(end)break;}
+    return out;}
+  const monLoadingHTML=t=>`<div class="sc-empty mon-loading"><span class="spin"></span>${t}</div>`;
   function monCost(list){ // estimateCost와 같은 계산
     const seen=new Set();let ch=0,n=0;list.forEach(r=>{const k=(r.text||'').replace(/\s+/g,' ').trim();if(k&&!seen.has(k)){seen.add(k);ch+=k.length;n++;}});
     const reqN=Math.ceil(n/CHUNK),kwTok=[...posKw,...negKw].reduce((s,k)=>s+Math.ceil((k.keyword||'').length/COST.cpt)+4,0);
@@ -1126,7 +1134,7 @@ html.auto-run #ar-ov{display:flex;}
   const monInScope=(r,from,to)=>r.hasContent&&(!from||(r.date&&r.date>=from))&&(!to||(r.date&&r.date<=to));
   const monRangeText=(from,to)=>(from||to)?(from?esc(from):'처음')+' ~ '+(to?esc(to):'오늘'):'전체 기간';
   function monTSV(list){const cl=v=>String(v==null?'':v).replace(/[\t\r\n]+/g,' ').trim();return [['상품명','구매채널','리뷰작성일','별점','작성자','구매옵션','리뷰제목','리뷰내용','비고'].join('\t')].concat(list.map(r=>[MON.name,r.channel,r.date,r.rating==null?'':r.rating,'',r.option,'',r.text,''].map(cl).join('\t'))).join('\n');}
-  async function monLoadItems(){MON.items=MON.report?await monFetchAll(()=>sb.from('review_analysis_items').select('row_no,polarity,keyword').eq('analysis_id',MON.report.id).order('id')):[];MON.analyzed=new Set(MON.items.map(i=>i.row_no));}
+  async function monLoadItems(){MON.items=MON.report?await monFetchAll(()=>sb.from('review_analysis_items').select('row_no,polarity,keyword').eq('analysis_id',MON.report.id).order('id'),n=>{if(MON.loading&&$('mon-body'))$('mon-body').innerHTML=monLoadingHTML('보고서 불러오는 중... (분석 결과 '+monNf(n)+'건)');}):[];MON.analyzed=new Set(MON.items.map(i=>i.row_no));}
   async function monitorInit(){
     document.body.classList.add('mon-mode');$('mon-card').style.display='block';
     // 모니터링 화면: 보고서 정보 → 보고서 → 키워드 사전(접어 둠). 단계 번호(②④)는 직접 붙여넣기 분석용이라 뺌
@@ -1136,13 +1144,13 @@ html.auto-run #ar-ov{display:flex;}
       const right=kc.querySelector('.card-title>span:last-child');if(right&&!$('kw-fold')){right.insertAdjacentHTML('beforeend',' <button class="btn btn-sm" id="kw-fold" title="분석에 쓰는 긍정 · 부정 키워드 목록">펼치기 ▾</button>');}
       kc.classList.add('folded');
       $('kw-fold').onclick=()=>{const f=kc.classList.toggle('folded');$('kw-fold').textContent=f?'펼치기 ▾':'접기 ▴';};}
-    $('mon-body').innerHTML='<div class="sc-empty">불러오는 중...</div>';
+    $('mon-body').innerHTML=monLoadingHTML('보고서 불러오는 중...');
     try{
       const pid=MON_PID;$('sel-product').value=pid;
       const prod=(allProducts||[]).find(p=>p.id===pid);
       const{data:srcs,error:e1}=await sb.from('review_sources').select('*').eq('product_id',pid);if(e1)throw e1;
       const{data:reps,error:e2}=await sb.from('review_analyses').select('*').eq('kind','monitor').eq('product_id',pid).limit(1);if(e2)throw e2;
-      MON={pid,name:prod?prod.name:'(품목)',sources:srcs||[],report:(reps||[])[0]||null,analyzed:new Set(),items:[],all:[]};
+      MON={pid,name:prod?prod.name:'(품목)',sources:srcs||[],report:(reps||[])[0]||null,analyzed:new Set(),items:[],all:[],loading:true};
       try{const{data:po}=await sb.from('review_products').select('is_own').eq('id',pid).maybeSingle();MON.own=!!(po&&po.is_own);}catch(_){}
       $('mon-title').textContent='모니터링 보고서 · '+MON.name;
       if(!MON.own&&$('mon-back')){$('mon-back').href='review-sources.html';$('mon-back').title='리뷰 수집함으로 돌아가기';}else if($('mon-back'))$('mon-back').title='품목 모니터링으로 돌아가기';document.title=MON.name+' · 모니터링 보고서';
@@ -1150,11 +1158,11 @@ html.auto-run #ar-ov{display:flex;}
       const setId=(MON.sources.find(s=>s.keyword_set_id)||{}).keyword_set_id;
       if(setId){const{data:r}=await sb.from('review_keyword_sets').select('*').eq('id',setId).maybeSingle();if(r){posKw=(r.pos||[]).map(k=>({keyword:k.keyword,terms:k.terms||[]}));negKw=(r.neg||[]).map(k=>({keyword:k.keyword,terms:k.terms||[]}));currentSet={id:r.id,name:r.name,by:r.created_by_name||'',at:r.updated_at};}}
       const ids=MON.sources.map(s=>s.id),chOf=Object.fromEntries(MON.sources.map(s=>[s.id,s.channel]));
-      const recs=ids.length?await monFetchAll(()=>sb.from('review_records').select('id,source_id,channel,review_date,rating,purchase_option,title,content').in('source_id',ids).order('id')):[];
+      const recs=ids.length?await monFetchAll(()=>sb.from('review_records').select('id,source_id,channel,review_date,rating,purchase_option,title,content').in('source_id',ids).order('id'),n=>{if($('mon-body'))$('mon-body').innerHTML=monLoadingHTML('보고서 불러오는 중... (리뷰 '+monNf(n)+'건)');}):[];
       MON.all=recs.map(x=>{const text=[x.title,x.content].filter(Boolean).join(' ').trim();const rt=parseFloat(x.rating);return{row_no:x.id,channel:x.channel||chOf[x.source_id]||'',date:monNorm(x.review_date),rating:isNaN(rt)?null:rate5(rt,x.channel||chOf[x.source_id]||''),option:x.purchase_option||'',text,hasContent:!!text};});
       reviews=MON.all;allReviews=reviews;rowText={};MON.all.forEach(r=>{rowText[r.row_no]=r.text;});
       $('card-kw').classList.remove('off');setInfo();renderKw();
-      await monLoadItems();
+      await monLoadItems();MON.loading=false;
       monRender();
       if(MON.report&&MON.items.length){const Rr=monShowReport(false);
         // 열 때마다 추이(최근 30일 vs 이전 90일)와 별점(카카오는 5점 기준)을 오늘 기준으로 새로 저장 → 품목 모니터링의 변화 알림에 반영
@@ -1200,9 +1208,10 @@ html.auto-run #ar-ov{display:flex;}
     return ()=>({from:inp.value||'',to:inpTo.value||''});
   }
   function monRender(){
-    if(!MON||!$('mon-body'))return;const b=$('mon-body'),R=MON.report,kwOk=posKw.length+negKw.length>0,all=MON.all;
+    if(!MON||!$('mon-body'))return;if(MON.loading){const b0=$('mon-body');if(!b0.querySelector('.mon-loading'))b0.innerHTML=monLoadingHTML('보고서 불러오는 중...');return;}const b=$('mon-body'),R=MON.report,kwOk=posKw.length+negKw.length>0,all=MON.all;
     // 보고서가 아직 없거나 사전이 비어 있으면 키워드 사전을 펼쳐 둬요(확인이 필요할 때)
     {const kc=$('card-kw');if(kc&&(!R||!kwOk)&&kc.classList.contains('folded')){kc.classList.remove('folded');if($('kw-fold'))$('kw-fold').textContent='접기 ▴';}}
+    // 아직 불러오는 중이면 '보고서 없음'으로 보이지 않게 (보고서를 다시 만들지 않도록)
     if(!MON.sources.length){b.innerHTML='<div class="sc-empty">이 품목에 연결된 판매페이지가 없어요. 리뷰 수집함에서 판매페이지를 이 품목으로 묶어 주세요.</div>';return;}
     const chCount={};all.forEach(r=>{chCount[r.channel]=(chCount[r.channel]||0)+1;});
     const head=`<div class="mon-stat">${Object.entries(chCount).map(([c,n])=>`<span class="ch-chip">${esc(c)} <b>${monNf(n)}</b></span>`).join('')}<span class="hint">수집된 리뷰 ${monNf(all.length)}건 · ${currentSet.id?'사전 <b>'+esc(currentSet.name)+'</b>':(kwOk?'사전 미저장':'사전 없음')}</span></div>`;
@@ -1361,7 +1370,7 @@ html.auto-run #ar-ov{display:flex;}
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.48.0';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.48.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
