@@ -93,7 +93,7 @@
     mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px;}
     #authGate{display:flex;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:24px;}
   </style>
-  <link rel="stylesheet" href="review-collect.css?v=1.48.1" />
+  <link rel="stylesheet" href="review-collect.css?v=1.48.2" />
 <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="rv" data-page="library">
@@ -190,7 +190,17 @@
     ks.forEach(k=>{const a=+cr[k];if(isNaN(a)||a>4)return;const b=1+(a-1)*4/3;ns.chanRating[k]=b;d+=(b-a)*(+cs[k]||0);});
     if(s.ratingAvg!=null&&s.ratingN)ns.ratingAvg=Math.min(5,(+s.ratingAvg)+d/s.ratingN);return ns;}
   function rvMetaLine(m,e){const p=[];if(e&&e.tag)p.push(`<span class="rv-tag">${esc(e.tag)}</span>`);if(m){if(m.channel)p.push(`<span class="rv-ch">${esc(m.channel)}</span>`);if(m.date)p.push(`<span>${esc(m.date)}</span>`);if(m.rating!=null&&m.rating!=='')p.push(starHTML(m.rating,m.channel));if(m.option)p.push(`<span class="rv-opt">옵션 ${esc(m.option)}</span>`);}return p.join('');}
-  function showReviewModal(title,list,rt,terms,meta){meta=meta||((typeof curView!=='undefined'&&curView&&curView.meta)||{});$('kw-modal-title').textContent=title;$('kw-modal-body').innerHTML=list.length?list.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div class="rv-meta"><b>#${esc(e.row_no)}</b>${rvMetaLine(meta[e.row_no],e)}</div><div style="font-size:13px;margin-top:6px;line-height:1.7;">${hl(rt[e.row_no]||'',e.terms||terms)}</div></div>`).join(''):'<div class="sc-empty">표시할 리뷰가 없습니다. (원본 보고서가 삭제됐거나, 리뷰 원문이 연결되지 않은 공유 보고서일 수 있어요)</div>';$('kw-bg').classList.add('show');}
+  // 리뷰 원문 목록은 최신순 (작성일 최근 → 같은 날은 나중에 모은 것 먼저)
+  // 보고서의 '최근 리뷰': 분석한 리뷰(필터 반영)를 최신순으로, 긍정 · 부정 표시와 함께
+  function openRecentReviews(R,D,F){const meta=R.rowMeta||{},sr=D.sentRows||R.sentRows||{},tagOf={},ch=F.ch||'';
+    [['pos','긍정'],['mix','긍정+부정'],['neg','부정'],['none','미분류']].forEach(([k,l])=>(sr[k]||[]).forEach(n=>{if(!(n in tagOf))tagOf[n]=l;}));
+    let rows=Object.keys(Object.keys(meta).length?meta:rowText).map(Number).filter(n=>rowText[n]);
+    if(ch)rows=rows.filter(n=>(meta[n]||{}).channel===ch);
+    if(F.from||F.to)rows=rows.filter(n=>{const d=(meta[n]||{}).date||'';return d&&(!F.from||d>=F.from)&&(!F.to||d<=F.to);});
+    const L=newestFirst(rows.map(n=>({row_no:n,tag:tagOf[n]})),meta),cap=300,TM=R.termsMap||{};
+    showReviewModal(`최근 리뷰${ch?' · '+ch:''} (최신순 · ${L.length.toLocaleString('ko-KR')}건${L.length>cap?' 중 '+cap+'건':''})`,L.slice(0,cap),rowText,[...new Set(Object.values(TM).flat())],meta);}
+  function newestFirst(list,meta){meta=meta||{};const d=e=>((meta[e.row_no]||{}).date||e.date||'');return list.slice().sort((a,b)=>{const x=d(a),y=d(b);return x===y?(+b.row_no||0)-(+a.row_no||0):(y>x?1:-1);});}
+  function showReviewModal(title,list,rt,terms,meta){meta=meta||((typeof curView!=='undefined'&&curView&&curView.meta)||{});if(!list.some(e=>e.tag))list=newestFirst(list,meta);$('kw-modal-title').textContent=title;$('kw-modal-body').innerHTML=list.length?list.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div class="rv-meta"><b>#${esc(e.row_no)}</b>${rvMetaLine(meta[e.row_no],e)}</div><div style="font-size:13px;margin-top:6px;line-height:1.7;">${hl(rt[e.row_no]||'',e.terms||terms)}</div></div>`).join(''):'<div class="sc-empty">표시할 리뷰가 없습니다. (원본 보고서가 삭제됐거나, 리뷰 원문이 연결되지 않은 공유 보고서일 수 있어요)</div>';$('kw-bg').classList.add('show');}
   (function(){var k=$('kw-close');if(k){k.addEventListener('click',()=>$('kw-bg').classList.remove('show'));$('kw-bg').addEventListener('click',e=>{if(e.target.id==='kw-bg')$('kw-bg').classList.remove('show');});}})();
   let me=null,canEdit=false;
   function initNav(u){var w=$('nav-who');if(w)w.textContent=(u.name||u.email||'');var r=$('nav-role');if(r){r.textContent=({admin:'관리자',master:'편집자',user:'일반',pending:'승인 대기'})[u.role]||u.role||'';r.style.display='inline';}var ab=$('nav-admin-btn');if(ab)ab.style.display=(u.role==='admin')?'inline-block':'none';var lo=$('nav-logout-btn');if(lo){lo.style.display='inline-block';lo.onclick=async function(){await sb.auth.signOut();location.href='index.html';};}}
@@ -225,7 +235,7 @@
      +`<p class="hint">분석대상(내용 있는 리뷰) ${f(N)}건 기준 · 한 리뷰에 긍정·부정 키워드가 같이 있으면 '긍정+부정'으로 셉니다 · 미분류 = 사전의 어떤 키워드에도 해당하지 않은 리뷰${hasRows?' · 항목을 누르면 해당 리뷰를 볼 수 있어요':''}</p></div>`;
   }
   function buildSentRows(pos,neg,none){const r={pos:[],neg:[],mix:[],none:[...none]};pos.forEach(n=>(neg.has(n)?r.mix:r.pos).push(n));neg.forEach(n=>{if(!pos.has(n))r.neg.push(n);});return r;}
-  function openSentReviews(R,k,ch){const L={pos:'긍정만',mix:'긍정+부정',neg:'부정만',none:'미분류'};let list=((R.sentRows||{})[k]||[]).slice();if(ch)list=list.filter(n=>((R.rowMeta||{})[n]||{}).channel===ch);list.sort((a,b)=>a-b);const tot=list.length,cap=300;showReviewModal(`${L[k]} 리뷰${ch?' · '+ch:''} (${tot.toLocaleString('ko-KR')}건${tot>cap?', 앞 '+cap+'건 표시':''})`,list.slice(0,cap).map(n=>({row_no:n})),rowText,[]);}
+  function openSentReviews(R,k,ch){const L={pos:'긍정만',mix:'긍정+부정',neg:'부정만',none:'미분류'};let list=((R.sentRows||{})[k]||[]).slice();if(ch)list=list.filter(n=>((R.rowMeta||{})[n]||{}).channel===ch);const tot=list.length,cap=300;showReviewModal(`${L[k]} 리뷰${ch?' · '+ch:''} (${tot.toLocaleString('ko-KR')}건${tot>cap?', 최신 '+cap+'건 표시':''})`,newestFirst(list.map(n=>({row_no:n})),R.rowMeta||{}).slice(0,cap),rowText,[],R.rowMeta||{});}
   function openInsightReviews(R,sec,i){
     const it=((R.insights||{})[sec]||[])[i];if(!it)return;
     const txt=[it.title,it.detail,it.evidence,it.insight,it.action,it.reason,it.channel,it.option].filter(Boolean).join(' ');
@@ -416,8 +426,8 @@
       const kwName=perMetric!=='sent'?perMetric.split(':').slice(1).join(':'):'';const LB={all:'전체',p:'긍정 언급',ng:'부정 언급',none:'미분류',kw:kwName};
       const TM=R.termsMap||{},polT=pol=>Object.keys(((R.ev||{})[pol])||{}).flatMap(k=>TM[k]||[]);
       const terms=t==='p'?polT('pos'):t==='ng'?polT('neg'):t==='kw'?(TM[kwName]||[]):[];
-      const L=(b.L[t]||[]).slice().sort((x,y)=>x-y),cap=300;
-      showReviewModal(`${b.k} · ${LB[t]} 리뷰${ch?' · '+ch:''} (${L.length.toLocaleString('ko-KR')}건${L.length>cap?', 앞 '+cap+'건':''})`,L.slice(0,cap).map(n=>({row_no:n})),rowText,terms,R.rowMeta||{});}));}
+      const L=newestFirst((b.L[t]||[]).map(n=>({row_no:n})),R.rowMeta||{}),cap=300;
+      showReviewModal(`${b.k} · ${LB[t]} 리뷰${ch?' · '+ch:''} (${L.length.toLocaleString('ko-KR')}건${L.length>cap?', 최신 '+cap+'건':''})`,L.slice(0,cap),rowText,terms,R.rowMeta||{});}));}
   // ── 보고서 필터(채널·기간): 리뷰별 분류로 모든 섹션을 다시 계산 ──
   const isoD=d=>{const m=(''+(d||'')).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return '';const y=m[1].length===2?'20'+m[1]:m[1];return y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');};
   function normF(f){if(!f)return{ch:null,from:'',to:''};if(typeof f==='string')return{ch:f,from:'',to:''};return{ch:f.ch||null,from:f.from||'',to:f.to||''};}
@@ -472,8 +482,8 @@
     let html='';let secNo=0;
     const secH=(t,extra)=>`<div class="rep-sec"><span class="rep-n">${++secNo}</span><span>${t}</span>${extra||''}</div>`;
     // 1. 보고서 개요
-    const rawBtn=(!isF&&curRaw)?'<button class="btn btn-sm" id="btn-rawdata" style="margin-left:auto;">📋 원본 리뷰</button>':'';
-    html+=secH('보고서 개요',rawBtn);
+    const rawBtn=(!isF&&curRaw)?'<button class="btn btn-sm" id="btn-rawdata">📋 원본 리뷰</button>':'';
+    html+=secH('보고서 개요',`<span style="margin-left:auto;display:flex;gap:6px;"><button class="btn btn-sm" id="btn-recent" title="분석한 리뷰를 최신순으로 봐요 (필터 적용)">🕒 최근 리뷰</button>${rawBtn}</span>`);
     const rAvg=cb?((R.chanRating||{})[filterCh]):D.ratingAvg;
     const kpi=(l,v)=>`<div class="rep-kpi"><span>${l}</span><b>${v}</b></div>`;
     html+=`<div class="rep-ov"><div class="rep-title">${esc(R.product_name||'')}${isF?`<span class="rep-chf">필터 적용 중 <a href="#" id="back-all">✕ 해제</a></span>`:''}</div>`
@@ -514,6 +524,7 @@
     document.querySelectorAll('#report .ins-click').forEach(a=>a.addEventListener('click',()=>openInsightReviews(R,a.dataset.sec,+a.dataset.i)));
     document.querySelectorAll('#report .sentlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openSentReviews(D,a.dataset.s,filterCh||null);}));
     const ibt=$('btn-insight');if(ibt&&typeof genInsights==='function')ibt.addEventListener('click',()=>genInsights(R));
+    const rcb=$('btn-recent');if(rcb)rcb.addEventListener('click',()=>openRecentReviews(R,D,{ch:F.ch||filterCh||'',from:F.from||'',to:F.to||''}));
     const rb=$('btn-rawdata');if(rb)rb.addEventListener('click',async()=>{try{const t=(typeof curRaw==='function')?await curRaw():curRaw;showRawModal(t);}catch(_){showRawModal('');}});
   }
   const itemRow=(title,sub,btns)=>`<div class="sc-item"><div class="sc-item-info"><div class="sc-item-title">${esc(title)}</div><div class="sc-item-sub">${esc(sub)}</div></div><div class="sc-item-btns">${btns}</div></div>`;
@@ -828,7 +839,7 @@
   async function pageInit(){selectTab('mine');}
 </script>
 <script>
-(function(){var BUILD='1.48.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.48.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>

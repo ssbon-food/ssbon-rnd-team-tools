@@ -137,7 +137,7 @@ html.auto-run #ar-ov{display:flex;}
 #ar-ov .ar-note{font-size:12px;color:#8b95a1;margin-top:16px;line-height:1.5;}
 #ar-ov .ar-btns{display:flex;justify-content:flex-end;gap:6px;margin-top:14px;}
 #ar-ov.err .ar-bar span{background:#f04452;width:100%!important;animation:none;} #ar-ov.err .ar-msg{color:#f04452;}
-.mon-loading{display:flex;align-items:center;justify-content:center;gap:8px;padding:28px 0;color:#4e5968;}
+.mon-loading{display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 0;color:#4e5968;} .mon-loading .ml-row{display:flex;align-items:center;gap:8px;} .mon-loading b{color:#3182f6;} .mon-loading .ml-bar{width:min(360px,80%);height:6px;border-radius:3px;background:#e5e8eb;overflow:hidden;} .mon-loading .ml-bar span{display:block;height:100%;background:#3182f6;transition:width .25s;}
 .mon-loading .spin{width:16px;height:16px;border:2px solid #d1d6db;border-top-color:#3182f6;border-radius:50%;animation:monspin .8s linear infinite;}@keyframes monspin{to{transform:rotate(360deg)}}
 </style>
   <link rel="stylesheet" href="theme.css" />
@@ -778,7 +778,7 @@ html.auto-run #ar-ov{display:flex;}
      +`<p class="hint">분석대상(내용 있는 리뷰) ${f(N)}건 기준 · 한 리뷰에 긍정·부정 키워드가 같이 있으면 '긍정+부정'으로 셉니다 · 미분류 = 사전의 어떤 키워드에도 해당하지 않은 리뷰${hasRows?' · 항목을 누르면 해당 리뷰를 볼 수 있어요':''}</p></div>`;
   }
   function buildSentRows(pos,neg,none){const r={pos:[],neg:[],mix:[],none:[...none]};pos.forEach(n=>(neg.has(n)?r.mix:r.pos).push(n));neg.forEach(n=>{if(!pos.has(n))r.neg.push(n);});return r;}
-  function openSentReviews(R,k,ch){const L={pos:'긍정만',mix:'긍정+부정',neg:'부정만',none:'미분류'};let list=((R.sentRows||{})[k]||[]).slice();if(ch)list=list.filter(n=>((R.rowMeta||{})[n]||{}).channel===ch);list.sort((a,b)=>a-b);const tot=list.length,cap=300;showReviewModal(`${L[k]} 리뷰${ch?' · '+ch:''} (${tot.toLocaleString('ko-KR')}건${tot>cap?', 앞 '+cap+'건 표시':''})`,list.slice(0,cap).map(n=>({row_no:n})),rowText,[]);}
+  function openSentReviews(R,k,ch){const L={pos:'긍정만',mix:'긍정+부정',neg:'부정만',none:'미분류'};let list=((R.sentRows||{})[k]||[]).slice();if(ch)list=list.filter(n=>((R.rowMeta||{})[n]||{}).channel===ch);const tot=list.length,cap=300;showReviewModal(`${L[k]} 리뷰${ch?' · '+ch:''} (${tot.toLocaleString('ko-KR')}건${tot>cap?', 최신 '+cap+'건 표시':''})`,newestFirst(list.map(n=>({row_no:n})),R.rowMeta||{}).slice(0,cap),rowText,[],R.rowMeta||{});}
   function openInsightReviews(R,sec,i){
     const it=((R.insights||{})[sec]||[])[i];if(!it)return;
     const txt=[it.title,it.detail,it.evidence,it.insight,it.action,it.reason,it.channel,it.option].filter(Boolean).join(' ');
@@ -864,8 +864,8 @@ html.auto-run #ar-ov{display:flex;}
       const kwName=perMetric!=='sent'?perMetric.split(':').slice(1).join(':'):'';const LB={all:'전체',p:'긍정 언급',ng:'부정 언급',none:'미분류',kw:kwName};
       const TM=R.termsMap||{},polT=pol=>Object.keys(((R.ev||{})[pol])||{}).flatMap(k=>TM[k]||[]);
       const terms=t==='p'?polT('pos'):t==='ng'?polT('neg'):t==='kw'?(TM[kwName]||[]):[];
-      const L=(b.L[t]||[]).slice().sort((x,y)=>x-y),cap=300;
-      showReviewModal(`${b.k} · ${LB[t]} 리뷰${ch?' · '+ch:''} (${L.length.toLocaleString('ko-KR')}건${L.length>cap?', 앞 '+cap+'건':''})`,L.slice(0,cap).map(n=>({row_no:n})),rowText,terms,R.rowMeta||{});}));}
+      const L=newestFirst((b.L[t]||[]).map(n=>({row_no:n})),R.rowMeta||{}),cap=300;
+      showReviewModal(`${b.k} · ${LB[t]} 리뷰${ch?' · '+ch:''} (${L.length.toLocaleString('ko-KR')}건${L.length>cap?', 최신 '+cap+'건':''})`,L.slice(0,cap),rowText,terms,R.rowMeta||{});}));}
   // ── 보고서 필터(채널·기간): 리뷰별 분류로 모든 섹션을 다시 계산 ──
   const isoD=d=>{const m=(''+(d||'')).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return '';const y=m[1].length===2?'20'+m[1]:m[1];return y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');};
   function normF(f){if(!f)return{ch:null,from:'',to:''};if(typeof f==='string')return{ch:f,from:'',to:''};return{ch:f.ch||null,from:f.from||'',to:f.to||''};}
@@ -996,8 +996,8 @@ html.auto-run #ar-ov{display:flex;}
     let html='';let secNo=0;
     const secH=(t,extra)=>`<div class="rep-sec"><span class="rep-n">${++secNo}</span><span>${t}</span>${extra||''}</div>`;
     // 1. 보고서 개요
-    const rawBtn=(!isF&&curRaw)?'<button class="btn btn-sm" id="btn-rawdata" style="margin-left:auto;">📋 원본 리뷰</button>':'';
-    html+=secH('보고서 개요',rawBtn);
+    const rawBtn=(!isF&&curRaw)?'<button class="btn btn-sm" id="btn-rawdata">📋 원본 리뷰</button>':'';
+    html+=secH('보고서 개요',`<span style="margin-left:auto;display:flex;gap:6px;"><button class="btn btn-sm" id="btn-recent" title="분석한 리뷰를 최신순으로 봐요 (필터 적용)">🕒 최근 리뷰</button>${rawBtn}</span>`);
     const rAvg=cb?((R.chanRating||{})[filterCh]):D.ratingAvg;
     const kpi=(l,v)=>`<div class="rep-kpi"><span>${l}</span><b>${v}</b></div>`;
     html+=`<div class="rep-ov"><div class="rep-title">${esc(R.product_name||'')}${isF?`<span class="rep-chf">필터 적용 중 <a href="#" id="back-all">✕ 해제</a></span>`:''}</div>`
@@ -1038,6 +1038,7 @@ html.auto-run #ar-ov{display:flex;}
     document.querySelectorAll('#report .ins-click').forEach(a=>a.addEventListener('click',()=>openInsightReviews(R,a.dataset.sec,+a.dataset.i)));
     document.querySelectorAll('#report .sentlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openSentReviews(D,a.dataset.s,filterCh||null);}));
     const ibt=$('btn-insight');if(ibt&&typeof genInsights==='function')ibt.addEventListener('click',()=>genInsights(R));
+    const rcb=$('btn-recent');if(rcb)rcb.addEventListener('click',()=>openRecentReviews(R,D,{ch:F.ch||filterCh||'',from:F.from||'',to:F.to||''}));
     const rb=$('btn-rawdata');if(rb)rb.addEventListener('click',async()=>{try{const t=(typeof curRaw==='function')?await curRaw():curRaw;showRawModal(t);}catch(_){showRawModal('');}});
   }
 
@@ -1060,7 +1061,17 @@ html.auto-run #ar-ov{display:flex;}
     const raw=Number.isInteger(n)&&n<=4?n:Math.round(1+(n-1)*3/4),c=rate5(raw,ch);
     return `<span class="rv-star" data-tt="카카오 별점은 4점 만점이에요. ${raw}점(4점 만점) → 5점 기준 ${c}점으로 바꿔 통계에 써요.">★${c} <small>(${raw}/4)</small></span>`;}
   function rvMetaLine(m,e){const p=[];if(e&&e.tag)p.push(`<span class="rv-tag">${esc(e.tag)}</span>`);if(m){if(m.channel)p.push(`<span class="rv-ch">${esc(m.channel)}</span>`);if(m.date)p.push(`<span>${esc(m.date)}</span>`);if(m.rating!=null&&m.rating!=='')p.push(starHTML(m.rating,m.channel));if(m.option)p.push(`<span class="rv-opt">옵션 ${esc(m.option)}</span>`);}return p.join('');}
-  function showReviewModal(title,list,rt,terms,meta){meta=meta||((typeof curView!=='undefined'&&curView&&curView.meta)||{});$('kw-modal-title').textContent=title;$('kw-modal-body').innerHTML=list.length?list.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div class="rv-meta"><b>#${esc(e.row_no)}</b>${rvMetaLine(meta[e.row_no],e)}</div><div style="font-size:13px;margin-top:6px;line-height:1.7;">${hl(rt[e.row_no]||'',e.terms||terms)}</div></div>`).join(''):'<div class="sc-empty">표시할 리뷰가 없습니다. (원본 보고서가 삭제됐거나, 리뷰 원문이 연결되지 않은 공유 보고서일 수 있어요)</div>';$('kw-bg').classList.add('show');}
+  // 리뷰 원문 목록은 최신순 (작성일 최근 → 같은 날은 나중에 모은 것 먼저)
+  // 보고서의 '최근 리뷰': 분석한 리뷰(필터 반영)를 최신순으로, 긍정 · 부정 표시와 함께
+  function openRecentReviews(R,D,F){const meta=R.rowMeta||{},sr=D.sentRows||R.sentRows||{},tagOf={},ch=F.ch||'';
+    [['pos','긍정'],['mix','긍정+부정'],['neg','부정'],['none','미분류']].forEach(([k,l])=>(sr[k]||[]).forEach(n=>{if(!(n in tagOf))tagOf[n]=l;}));
+    let rows=Object.keys(Object.keys(meta).length?meta:rowText).map(Number).filter(n=>rowText[n]);
+    if(ch)rows=rows.filter(n=>(meta[n]||{}).channel===ch);
+    if(F.from||F.to)rows=rows.filter(n=>{const d=(meta[n]||{}).date||'';return d&&(!F.from||d>=F.from)&&(!F.to||d<=F.to);});
+    const L=newestFirst(rows.map(n=>({row_no:n,tag:tagOf[n]})),meta),cap=300,TM=R.termsMap||{};
+    showReviewModal(`최근 리뷰${ch?' · '+ch:''} (최신순 · ${L.length.toLocaleString('ko-KR')}건${L.length>cap?' 중 '+cap+'건':''})`,L.slice(0,cap),rowText,[...new Set(Object.values(TM).flat())],meta);}
+  function newestFirst(list,meta){meta=meta||{};const d=e=>((meta[e.row_no]||{}).date||e.date||'');return list.slice().sort((a,b)=>{const x=d(a),y=d(b);return x===y?(+b.row_no||0)-(+a.row_no||0):(y>x?1:-1);});}
+  function showReviewModal(title,list,rt,terms,meta){meta=meta||((typeof curView!=='undefined'&&curView&&curView.meta)||{});if(!list.some(e=>e.tag))list=newestFirst(list,meta);$('kw-modal-title').textContent=title;$('kw-modal-body').innerHTML=list.length?list.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div class="rv-meta"><b>#${esc(e.row_no)}</b>${rvMetaLine(meta[e.row_no],e)}</div><div style="font-size:13px;margin-top:6px;line-height:1.7;">${hl(rt[e.row_no]||'',e.terms||terms)}</div></div>`).join(''):'<div class="sc-empty">표시할 리뷰가 없습니다. (원본 보고서가 삭제됐거나, 리뷰 원문이 연결되지 않은 공유 보고서일 수 있어요)</div>';$('kw-bg').classList.add('show');}
   function openKwReviews(pol,kw){let list=((curView.ev||{})[pol]||{})[kw]||[];if(curView.ch)list=list.filter(e=>e.channel===curView.ch);const terms=(curView.terms||{})[kw]||[];showReviewModal((pol==='pos'?'긍정':'부정')+' · '+kw+(curView.ch?' · '+curView.ch:'')+' ('+list.length+'건)',list,curView.rt||rowText,terms);}
   $('kw-close').addEventListener('click',()=>$('kw-bg').classList.remove('show'));
   $('btn-close-report').addEventListener('click',()=>$('result-card').style.display='none');
@@ -1124,7 +1135,10 @@ html.auto-run #ar-ov{display:flex;}
       for(const{data,error}of rs){if(error)throw error;if(end)break;out.push(...(data||[]));if(!data||data.length<P)end=true;}
       if(onProg)onProg(out.length);if(end)break;}
     return out;}
-  const monLoadingHTML=t=>`<div class="sc-empty mon-loading"><span class="spin"></span>${t}</div>`;
+  const monLoadingHTML=(t,pct)=>`<div class="sc-empty mon-loading"><div class="ml-row"><span class="spin"></span>${t}${pct!=null?` <b>${pct}%</b>`:''}</div>${pct!=null?`<div class="ml-bar"><span style="width:${pct}%"></span></div>`:''}</div>`;
+  // 불러오기 진행률: (받은 리뷰 + 받은 분석 결과) / (전체 리뷰 + 전체 분석 결과)
+  function monLoadShow(){if(!MON||!MON.loading||!$('mon-body'))return;const L=MON.ld,tot=L.totR+L.totI;
+    $('mon-body').innerHTML=monLoadingHTML('보고서 불러오는 중...',tot>0?Math.min(99,Math.round((L.r+L.i)/tot*100)):null);}
   function monCost(list){ // estimateCost와 같은 계산
     const seen=new Set();let ch=0,n=0;list.forEach(r=>{const k=(r.text||'').replace(/\s+/g,' ').trim();if(k&&!seen.has(k)){seen.add(k);ch+=k.length;n++;}});
     const reqN=Math.ceil(n/CHUNK),kwTok=[...posKw,...negKw].reduce((s,k)=>s+Math.ceil((k.keyword||'').length/COST.cpt)+4,0);
@@ -1134,7 +1148,7 @@ html.auto-run #ar-ov{display:flex;}
   const monInScope=(r,from,to)=>r.hasContent&&(!from||(r.date&&r.date>=from))&&(!to||(r.date&&r.date<=to));
   const monRangeText=(from,to)=>(from||to)?(from?esc(from):'처음')+' ~ '+(to?esc(to):'오늘'):'전체 기간';
   function monTSV(list){const cl=v=>String(v==null?'':v).replace(/[\t\r\n]+/g,' ').trim();return [['상품명','구매채널','리뷰작성일','별점','작성자','구매옵션','리뷰제목','리뷰내용','비고'].join('\t')].concat(list.map(r=>[MON.name,r.channel,r.date,r.rating==null?'':r.rating,'',r.option,'',r.text,''].map(cl).join('\t'))).join('\n');}
-  async function monLoadItems(){MON.items=MON.report?await monFetchAll(()=>sb.from('review_analysis_items').select('row_no,polarity,keyword').eq('analysis_id',MON.report.id).order('id'),n=>{if(MON.loading&&$('mon-body'))$('mon-body').innerHTML=monLoadingHTML('보고서 불러오는 중... (분석 결과 '+monNf(n)+'건)');}):[];MON.analyzed=new Set(MON.items.map(i=>i.row_no));}
+  async function monLoadItems(){MON.items=MON.report?await monFetchAll(()=>sb.from('review_analysis_items').select('row_no,polarity,keyword').eq('analysis_id',MON.report.id).order('id'),n=>{if(MON.loading&&MON.ld){MON.ld.i=n;if(MON.ld.totI<n)MON.ld.totI=n;monLoadShow();}}):[];MON.analyzed=new Set(MON.items.map(i=>i.row_no));}
   async function monitorInit(){
     document.body.classList.add('mon-mode');$('mon-card').style.display='block';
     // 모니터링 화면: 보고서 정보 → 보고서 → 키워드 사전(접어 둠). 단계 번호(②④)는 직접 붙여넣기 분석용이라 뺌
@@ -1158,7 +1172,12 @@ html.auto-run #ar-ov{display:flex;}
       const setId=(MON.sources.find(s=>s.keyword_set_id)||{}).keyword_set_id;
       if(setId){const{data:r}=await sb.from('review_keyword_sets').select('*').eq('id',setId).maybeSingle();if(r){posKw=(r.pos||[]).map(k=>({keyword:k.keyword,terms:k.terms||[]}));negKw=(r.neg||[]).map(k=>({keyword:k.keyword,terms:k.terms||[]}));currentSet={id:r.id,name:r.name,by:r.created_by_name||'',at:r.updated_at};}}
       const ids=MON.sources.map(s=>s.id),chOf=Object.fromEntries(MON.sources.map(s=>[s.id,s.channel]));
-      const recs=ids.length?await monFetchAll(()=>sb.from('review_records').select('id,source_id,channel,review_date,rating,purchase_option,title,content').in('source_id',ids).order('id'),n=>{if($('mon-body'))$('mon-body').innerHTML=monLoadingHTML('보고서 불러오는 중... (리뷰 '+monNf(n)+'건)');}):[];
+      // 전체 건수를 먼저 세어 진행률을 보여줘요 (못 세면 판매페이지의 리뷰 수로)
+      MON.ld={r:0,i:0,totR:MON.sources.reduce((a,x)=>a+(+x.review_count||0),0),totI:0};
+      try{const[c1,c2]=await Promise.all([ids.length?sb.from('review_records').select('id',{count:'exact',head:true}).in('source_id',ids):null,MON.report?sb.from('review_analysis_items').select('id',{count:'exact',head:true}).eq('analysis_id',MON.report.id):null]);
+        if(c1&&!c1.error&&c1.count!=null)MON.ld.totR=c1.count;if(c2&&!c2.error&&c2.count!=null)MON.ld.totI=c2.count;else if(MON.report)MON.ld.totI=Math.round(MON.ld.totR*2.5);}catch(_){if(MON.report)MON.ld.totI=Math.round(MON.ld.totR*2.5);}
+      monLoadShow();
+      const recs=ids.length?await monFetchAll(()=>sb.from('review_records').select('id,source_id,channel,review_date,rating,purchase_option,title,content').in('source_id',ids).order('id'),n=>{MON.ld.r=n;monLoadShow();}):[];MON.ld.r=MON.ld.totR=Math.max(recs.length,MON.ld.r);
       MON.all=recs.map(x=>{const text=[x.title,x.content].filter(Boolean).join(' ').trim();const rt=parseFloat(x.rating);return{row_no:x.id,channel:x.channel||chOf[x.source_id]||'',date:monNorm(x.review_date),rating:isNaN(rt)?null:rate5(rt,x.channel||chOf[x.source_id]||''),option:x.purchase_option||'',text,hasContent:!!text};});
       reviews=MON.all;allReviews=reviews;rowText={};MON.all.forEach(r=>{rowText[r.row_no]=r.text;});
       $('card-kw').classList.remove('off');setInfo();renderKw();
@@ -1370,7 +1389,7 @@ html.auto-run #ar-ov{display:flex;}
   function openCmpReviews(ci,pol,kw){const d=cmpItems[ci]||{ev:{},rowText:{}};const list=((d.ev||{})[pol]||{})[kw]||[];showReviewModal((cmpProds[ci]?cmpProds[ci].label:'')+' · '+kw+' ('+list.length+'건)',list,d.rowText||{});}
 </script>
 <script>
-(function(){var BUILD='1.48.1';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
+(function(){var BUILD='1.48.2';fetch('version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){var e=document.getElementById('app-ver');if(!e){e=document.createElement('div');e.id='app-ver';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#8b95a1;background:rgba(255,255,255,.85);padding:2px 7px;border-radius:8px;z-index:9999;';document.body.appendChild(e);}var L=v.version,fresh=location.pathname+'?v='+encodeURIComponent(L)+location.hash;if(L&&L!==BUILD){var k='ssbon-reload-'+L,tried=null;try{tried=sessionStorage.getItem(k);}catch(_){}if(!tried){try{sessionStorage.setItem(k,'1');}catch(_){}location.replace(fresh);return;}e.innerHTML='v'+BUILD+' · <a href="'+fresh+'" style="color:#e42939;font-weight:700;text-decoration:none;">↻ 새 버전 v'+L+' — 새로고침</a>';}else{e.textContent='v'+BUILD+(v.date?' · '+v.date:'');}if(v.note)e.title=v.note;}).catch(function(){});})();
 </script>
 </body>
 </html>
